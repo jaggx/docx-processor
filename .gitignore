@@ -1,0 +1,21 @@
+# Dependencies
+/vendor/
+/composer.lock
+
+# Tool caches and local overrides
+/.phpcs.cache
+/.phpunit.cache/
+/phpcs.xml
+/phpstan.neon
+/phpunit.xml
+
+# Claude
+/.claude/
+/CLAUDE.md
+/CLAUDE.local.md
+/docs/superpowers/
+
+# Editors and OS
+/.idea/
+/.vscode/
+.DS_Store

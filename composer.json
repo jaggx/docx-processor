@@ -1,0 +1,48 @@
+{
+    "name": "jaggx/docx-processor",
+    "description": "A PHP library for processing Word (.docx) documents.",
+    "license": "MIT",
+    "type": "library",
+    "require": {
+        "php": "^8.4.1"
+    },
+    "autoload": {
+        "psr-4": {
+            "Jaggx\\DocxProcessor\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Jaggx\\DocxProcessor\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        },
+        "sort-packages": true
+    },
+    "scripts": {
+        "cs": "phpcs",
+        "cs:fix": "phpcbf",
+        "stan": "phpstan analyse",
+        "test": "pest",
+        "check": [
+            "@cs",
+            "@stan",
+            "@test"
+        ]
+    },
+    "scripts-descriptions": {
+        "cs": "Check the code against PSR-12",
+        "cs:fix": "Fix the PSR-12 violations that can be fixed automatically",
+        "stan": "Run PHPStan",
+        "test": "Run the Pest tests",
+        "check": "Run the PSR-12 check, PHPStan and the tests"
+    },
+    "require-dev": {
+        "pestphp/pest": "^5.5",
+        "phpstan/phpstan": "^2.4",
+        "squizlabs/php_codesniffer": "^4.0"
+    }
+}
