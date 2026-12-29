@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Dom\XMLDocument;
+use Dom\XPath;
 use Jaggx\DocxProcessor\Template;
 
 const TABLE = '<w:tbl><w:tblPr/><w:tblGrid/><w:tr><w:tc><w:p/></w:tc></w:tr></w:tbl>';
@@ -60,20 +62,86 @@ function readPart(string $path, string $part = 'word/document.xml'): string
 }
 
 /**
+ * Finds what is wrong with a WordprocessingML part, apart from Word's own attributes that the schema does not know.
+ *
+ * @return list<string>
+ */
+function schemaErrors(string $xml): array
+{
+    $document = XMLDocument::createFromString($xml);
+    $useInternalErrors = libxml_use_internal_errors(true);
+    libxml_clear_errors();
+    $document->schemaValidate(__DIR__ . '/Schemas/wordprocessingml.xsd');
+    $errors = array_map(static fn (LibXMLError $error): string => trim($error->message), libxml_get_errors());
+    libxml_clear_errors();
+    libxml_use_internal_errors($useInternalErrors);
+
+    $ignored = '~attribute \'\{(http://schemas\.openxmlformats\.org/markup-compatibility/2006\}Ignorable'
+        . '|http://schemas\.microsoft\.com/office/word/2010/wordml\}(paraId|textId))\' is not allowed\.$~';
+    $errors = array_values(array_filter(
+        $errors,
+        static fn (string $error): bool => preg_match($ignored, $error) !== 1,
+    ));
+
+    // Word cannot open a cell that does not end with a paragraph, but the schema allows it.
+    $xpath = new XPath($document);
+    $xpath->registerNamespace('w', 'http://schemas.openxmlformats.org/wordprocessingml/2006/main');
+    $lastBlock = '(w:p | w:tbl | w:sdt | w:customXml | w:altChunk)[last()]';
+
+    foreach ($xpath->query("//w:tc[not({$lastBlock}[not(self::w:tbl)])]") as $cell) {
+        $errors[] = 'A cell is empty or ends with a table: ' . $document->saveXml($cell);
+    }
+
+    return $errors;
+}
+
+/**
+ * Saves the document, checks the parts that differ from the template and returns the path.
+ */
+function save(Template $document, string $template): string
+{
+    $output = temporaryDirectory() . '/out.docx';
+    $document->saveAs($output);
+
+    expectValidChanges($template, $output);
+
+    return $output;
+}
+
+function expectValidChanges(string $template, string $output): void
+{
+    $zip = new ZipArchive();
+    $zip->open($output, ZipArchive::RDONLY);
+    $errors = [];
+
+    for ($index = 0; $index < $zip->numFiles; $index++) {
+        $name = (string) $zip->getNameIndex($index);
+        $xml = (string) $zip->getFromIndex($index);
+
+        if ($xml !== readPart($template, $name)) {
+            foreach (schemaErrors($xml) as $error) {
+                $errors[] = $name . ': ' . $error;
+            }
+        }
+    }
+
+    $zip->close();
+
+    expect($errors)->toBe([]);
+}
+
+/**
  * @param array<string, string> $values
  */
 function fill(string $template, array $values): string
 {
-    $output = temporaryDirectory() . '/out.docx';
     $document = Template::open($template);
 
     foreach ($values as $name => $value) {
         $document->setText($name, $value);
     }
 
-    $document->saveAs($output);
-
-    return $output;
+    return save($document, $template);
 }
 
 /**
@@ -83,12 +151,12 @@ function fill(string $template, array $values): string
  */
 function editBody(string $body, Closure $edit): string
 {
-    $output = temporaryDirectory() . '/out.docx';
-    $document = Template::open(docxWithBody($body));
+    $template = docxWithBody($body);
+    $document = Template::open($template);
     $edit($document);
-    $document->saveAs($output);
+    $xml = readPart(save($document, $template));
 
-    return (string) preg_replace('~^.*<w:body>|<w:sectPr(?!.*<w:sectPr).*$~s', '', readPart($output));
+    return (string) preg_replace('~^.*<w:body>|<w:sectPr(?!.*<w:sectPr).*$~s', '', $xml);
 }
 
 /**
@@ -97,6 +165,14 @@ function editBody(string $body, Closure $edit): string
 function fillBody(string $body, string $value, string $name = 'a'): string
 {
     return editBody($body, static fn (Template $document): Template => $document->setText($name, $value));
+}
+
+function documentXml(string $body): string
+{
+    return '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+        . 'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" '
+        . 'xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" mc:Ignorable="w14">'
+        . '<w:body>' . $body . '</w:body></w:document>';
 }
 
 function paragraph(string $text): string
@@ -111,10 +187,8 @@ function paragraph(string $text): string
  */
 function editBlocks(Closure $edit, string $fixture = 'blocks.docx'): string
 {
-    $output = temporaryDirectory() . '/out.docx';
     $document = Template::open(fixture($fixture));
     $edit($document);
-    $document->saveAs($output);
 
-    return strip_tags(str_replace('</w:p>', "\n", readPart($output)));
+    return strip_tags(str_replace('</w:p>', "\n", readPart(save($document, fixture($fixture)))));
 }

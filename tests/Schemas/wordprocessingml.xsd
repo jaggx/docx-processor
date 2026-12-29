@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Loads the Ecma schemas together with xml:space, without which they cannot be used. -->
+<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" schemaLocation="xml.xsd"/>
+    <xsd:import namespace="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+                schemaLocation="ecma-376/wml.xsd"/>
+</xsd:schema>

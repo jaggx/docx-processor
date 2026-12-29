@@ -36,7 +36,8 @@ it('leaves tracked deletions alone', function (string $body): void {
 ]);
 
 it('leaves text boxes alone and fills the paragraph around them', function (): void {
-    $box = '<w:r><w:pict><w:txbxContent><w:p><w:r><w:t>${a}</w:t></w:r></w:p></w:txbxContent></w:pict></w:r>';
+    $box = '<w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml"><v:textbox><w:txbxContent>'
+        . '<w:p><w:r><w:t>${a}</w:t></w:r></w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r>';
 
     expect(fillBody('<w:p>' . $box . '<w:r><w:t>${a}</w:t></w:r></w:p>', 'X'))
         ->toBe('<w:p>' . $box . '<w:r><w:t xml:space="preserve">X</w:t></w:r></w:p>');
@@ -124,13 +125,16 @@ it('ignores names that are unknown or not valid', function (string $name): void 
 
 it('can be edited further after saving', function (): void {
     $directory = temporaryDirectory();
+    $template = docxWithBody('<w:p><w:r><w:t>${a} ${b}</w:t></w:r></w:p>');
 
-    Template::open(docxWithBody('<w:p><w:r><w:t>${a} ${b}</w:t></w:r></w:p>'))
+    Template::open($template)
         ->setText('a', 'A')
         ->saveAs($directory . '/one.docx')
         ->setText('b', 'B')
         ->saveAs($directory . '/two.docx');
 
+    expectValidChanges($template, $directory . '/one.docx');
+    expectValidChanges($template, $directory . '/two.docx');
     expect(readPart($directory . '/one.docx'))->toContain('A ${b}')
         ->and(readPart($directory . '/two.docx'))->toContain('A B')
         ->and(scandir($directory))->toBe(['.', '..', 'one.docx', 'two.docx']);

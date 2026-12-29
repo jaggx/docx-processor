@@ -55,9 +55,7 @@ it('works in headers', function (): void {
         readPart(fixture('minimal.docx'), '[Content_Types].xml'),
     );
     $path = docxWithParts(['word/header1.xml' => $header, '[Content_Types].xml' => $types]);
-    $output = temporaryDirectory() . '/out.docx';
-
-    Template::open($path)->removeBlock('a')->saveAs($output);
+    $output = save(Template::open($path)->removeBlock('a'), $path);
 
     expect(readPart($output, 'word/header1.xml'))->toContain('<w:p/></w:hdr>');
 });
@@ -152,7 +150,9 @@ it('gives the clones their own ids', function (): void {
         . '<w:p xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" w14:paraId="0A" w14:textId="0B">'
         . '<w:r><w:drawing>'
         . '<wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">'
-        . '<wp:docPr id="5" name="Picture"/></wp:inline></w:drawing></w:r></w:p></w:sdtContent></w:sdt>';
+        . '<wp:extent cx="1" cy="1"/><wp:docPr id="5" name="Picture"/>'
+        . '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="urn:test"/>'
+        . '</a:graphic></wp:inline></w:drawing></w:r></w:p></w:sdtContent></w:sdt>';
 
     $body = editBody(
         paragraph('${a}') . $drawing . paragraph('${/a}'),
