@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use Jaggx\DocxProcessor\Template;
 
+const TABLE = '<w:tbl><w:tblPr/><w:tblGrid/><w:tr><w:tc><w:p/></w:tc></w:tr></w:tbl>';
+
 function temporaryDirectory(): string
 {
     $directory = sys_get_temp_dir() . '/docx-processor-' . bin2hex(random_bytes(8));
@@ -75,11 +77,44 @@ function fill(string $template, array $values): string
 }
 
 /**
+ * Edits a document with this body and returns the body that comes out.
+ *
+ * @param Closure(Template): mixed $edit
+ */
+function editBody(string $body, Closure $edit): string
+{
+    $output = temporaryDirectory() . '/out.docx';
+    $document = Template::open(docxWithBody($body));
+    $edit($document);
+    $document->saveAs($output);
+
+    return (string) preg_replace('~^.*<w:body>|<w:sectPr(?!.*<w:sectPr).*$~s', '', readPart($output));
+}
+
+/**
  * Fills ${a} in a body and returns the body that comes out.
  */
 function fillBody(string $body, string $value, string $name = 'a'): string
 {
-    $xml = readPart(fill(docxWithBody($body), [$name => $value]));
+    return editBody($body, static fn (Template $document): Template => $document->setText($name, $value));
+}
 
-    return (string) preg_replace('~^.*<w:body>|<w:sectPr.*$~s', '', $xml);
+function paragraph(string $text): string
+{
+    return '<w:p><w:r><w:t>' . $text . '</w:t></w:r></w:p>';
+}
+
+/**
+ * Applies an operation to blocks.docx and returns the text of its body, one line per paragraph.
+ *
+ * @param Closure(Template): mixed $edit
+ */
+function editBlocks(Closure $edit, string $fixture = 'blocks.docx'): string
+{
+    $output = temporaryDirectory() . '/out.docx';
+    $document = Template::open(fixture($fixture));
+    $edit($document);
+    $document->saveAs($output);
+
+    return strip_tags(str_replace('</w:p>', "\n", readPart($output)));
 }

@@ -6,6 +6,7 @@ namespace Jaggx\DocxProcessor;
 
 use Dom\Element;
 use Jaggx\DocxProcessor\Exception\CannotSaveDocument;
+use Jaggx\DocxProcessor\Exception\InvalidArgument;
 use Jaggx\DocxProcessor\Exception\InvalidTemplate;
 use ZipArchive;
 
@@ -68,11 +69,11 @@ final class Template
      * Replaces every occurrence of the Placeholder ${name} in the body, headers and footers.
      *
      * The value is literal text in the formatting of the Placeholder. "\n" becomes a line break and "\t" a tab.
-     * A name that is not in the document is ignored.
+     * A name that is not in the document is ignored, and so is the opening marker of a Block.
      */
     public function setText(string $name, string $value): self
     {
-        if (preg_match('/^[\p{L}\p{N}_.-]+(#\p{N}+)*$/Du', $name) !== 1) {
+        if (!self::isName($name)) {
             return $this;
         }
 
@@ -83,6 +84,46 @@ final class Template
         }
 
         return $this;
+    }
+
+    /**
+     * Replaces every Block with this name, markers included, with $count copies of its content.
+     *
+     * With $indexed, every name in the first Clone gets "#1" appended, in the second "#2", and so on.
+     * A Block's markers are each alone in a paragraph, in the same body, cell, header or footer.
+     * A name without such a Block is ignored.
+     *
+     * @throws InvalidArgument if the count is negative
+     */
+    public function cloneBlock(string $name, int $count, bool $indexed = false): self
+    {
+        if ($count < 0) {
+            throw new InvalidArgument("A Block cannot be cloned $count times.");
+        }
+
+        if (self::isName($name)) {
+            foreach ($this->parts as $part) {
+                $part->cloneBlock($name, $count, $indexed);
+            }
+        }
+
+        return $this;
+    }
+
+    /**
+     * Deletes the markers of every Block with this name and keeps the content.
+     */
+    public function keepBlock(string $name): self
+    {
+        return $this->cloneBlock($name, 1);
+    }
+
+    /**
+     * Deletes every Block with this name, content included.
+     */
+    public function removeBlock(string $name): self
+    {
+        return $this->cloneBlock($name, 0);
     }
 
     /**
@@ -100,6 +141,11 @@ final class Template
         }
 
         return $this;
+    }
+
+    private static function isName(string $name): bool
+    {
+        return preg_match('/^' . Part::NAME_PATTERN . '$/Du', $name) === 1;
     }
 
     private function write(string $path): bool
