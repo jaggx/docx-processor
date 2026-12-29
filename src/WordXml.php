@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Jaggx\DocxProcessor;
+
+use Dom\Element;
+use Dom\XMLDocument;
+use Dom\XPath;
+use Jaggx\DocxProcessor\Exception\InvalidTemplate;
+use Throwable;
+
+/**
+ * The XML of a WordprocessingML part, with the means to query it and to create elements for it.
+ *
+ * Queries know the prefixes w, w14 and wp, whatever prefixes the document itself uses.
+ *
+ * @internal
+ */
+final class WordXml
+{
+    public const string WORD_NAMESPACE = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+
+    public const string WORD_2010_NAMESPACE = 'http://schemas.microsoft.com/office/word/2010/wordml';
+
+    private const string DRAWING_NAMESPACE = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
+
+    private readonly XPath $xpath;
+
+    private function __construct(private readonly XMLDocument $document)
+    {
+        $this->xpath = new XPath($document);
+        $this->xpath->registerNamespace('w', self::WORD_NAMESPACE);
+        $this->xpath->registerNamespace('w14', self::WORD_2010_NAMESPACE);
+        $this->xpath->registerNamespace('wp', self::DRAWING_NAMESPACE);
+    }
+
+    /**
+     * @throws InvalidTemplate if the XML is malformed, has a DOCTYPE or is not Transitional WordprocessingML
+     */
+    public static function fromString(string $xml): self
+    {
+        $document = self::parse($xml);
+
+        // Strict documents have the same content type and differ only in their namespace.
+        if ($document->documentElement?->namespaceURI !== self::WORD_NAMESPACE) {
+            throw new InvalidTemplate('The template has a part that is not Transitional WordprocessingML.');
+        }
+
+        return new self($document);
+    }
+
+    /**
+     * @throws InvalidTemplate if the XML is malformed or has a DOCTYPE
+     */
+    public static function parse(string $xml): XMLDocument
+    {
+        try {
+            $document = XMLDocument::createFromString($xml, LIBXML_NOERROR | LIBXML_NOWARNING);
+        } catch (Throwable $exception) {
+            throw new InvalidTemplate('The template has a part that is not well-formed XML.', previous: $exception);
+        }
+
+        if ($document->doctype !== null) {
+            throw new InvalidTemplate('The template has a part with a DOCTYPE, which is not allowed.');
+        }
+
+        return $document;
+    }
+
+    public function toString(): string
+    {
+        return (string) $this->document->saveXml();
+    }
+
+    public function createElement(Element $sibling, string $name): Element
+    {
+        $prefix = $sibling->prefix === null ? '' : $sibling->prefix . ':';
+
+        return $this->document->createElementNS(self::WORD_NAMESPACE, $prefix . $name);
+    }
+
+    /**
+     * @return list<Element> the paragraphs, outside text boxes, that can contain a name
+     */
+    public function paragraphs(string $condition = '', ?Element $context = null): array
+    {
+        // The condition only skips paragraphs that cannot match, which is much faster than reading their runs.
+        $path = 'descendant-or-self::w:p[contains(., "{")][not(ancestor::w:txbxContent)]' . $condition;
+
+        return $this->elements($path, $context ?? $this->document->documentElement);
+    }
+
+    /**
+     * @return list<Element>
+     */
+    public function elements(string $expression, ?Element $context = null): array
+    {
+        $elements = [];
+
+        foreach ($this->xpath->query($expression, $context) as $node) {
+            if ($node instanceof Element) {
+                $elements[] = $node;
+            }
+        }
+
+        return $elements;
+    }
+}

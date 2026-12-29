@@ -145,7 +145,7 @@ final class Template
 
     private static function isName(string $name): bool
     {
-        return preg_match('/^' . Part::NAME_PATTERN . '$/Du', $name) === 1;
+        return preg_match('/^' . ParagraphText::NAME_PATTERN . '$/Du', $name) === 1;
     }
 
     private function write(string $path): bool
@@ -189,7 +189,7 @@ final class Template
         }
 
         // Part names and extensions are case-insensitive.
-        foreach (Part::parse($xml)->documentElement->childNodes ?? [] as $node) {
+        foreach (WordXml::parse($xml)->documentElement->childNodes ?? [] as $node) {
             if (!$node instanceof Element) {
                 continue;
             }
