@@ -1,5 +1,8 @@
 * text=auto eol=lf
 
+# Third-party files that must stay exactly as published
+/tests/Schemas/ecma-376/*.xsd -text
+
 /.gitattributes    export-ignore
 /.github           export-ignore
 /.gitignore        export-ignore
