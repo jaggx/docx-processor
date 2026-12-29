@@ -36,9 +36,9 @@ final class Part
     }
 
     /**
-     * @param string $value valid XML characters only, with "\n" for a line break and "\t" for a tab
+     * @param list<TextPiece> $pieces
      */
-    public function setText(string $name, string $value): void
+    public function setText(string $name, array $pieces): void
     {
         $placeholder = '${' . $name . '}';
         $openings = null;
@@ -55,7 +55,7 @@ final class Part
                 }
             }
 
-            if ($text->replaceAll($placeholder, $value)) {
+            if ($text->replaceAll($placeholder, $pieces)) {
                 $this->changed = true;
             }
         }

@@ -68,19 +68,20 @@ final class Template
     /**
      * Replaces every occurrence of the Placeholder ${name} in the body, headers and footers.
      *
-     * The value is literal text in the formatting of the Placeholder. "\n" becomes a line break and "\t" a tab.
+     * The value is literal text in the formatting of the Placeholder, which the pieces of a RichText can override.
+     * "\n" becomes a line break and "\t" a tab.
      * A name that is not in the document is ignored, and so is the opening marker of a Block.
      */
-    public function setText(string $name, string $value): self
+    public function setText(string $name, string|RichText $value): self
     {
         if (!self::isName($name)) {
             return $this;
         }
 
-        $value = self::cleanText($value);
+        $pieces = is_string($value) ? [new TextPiece($value)] : $value->pieces;
 
         foreach ($this->parts as $part) {
-            $part->setText($name, $value);
+            $part->setText($name, $pieces);
         }
 
         return $this;
@@ -216,20 +217,5 @@ final class Template
         }
 
         return $types;
-    }
-
-    /**
-     * Makes the text safe for XML: normal line ends, valid UTF-8 and no characters that XML forbids.
-     */
-    private static function cleanText(string $text): string
-    {
-        // PHP can only replace invalid UTF-8 as part of escaping, unless mbstring is installed.
-        $text = htmlspecialchars_decode(
-            htmlspecialchars($text, ENT_NOQUOTES | ENT_SUBSTITUTE | ENT_XML1, 'UTF-8'),
-            ENT_NOQUOTES | ENT_XML1,
-        );
-        $text = str_replace(["\r\n", "\r"], "\n", $text);
-
-        return (string) preg_replace('/[^\t\n\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u', '', $text);
     }
 }
