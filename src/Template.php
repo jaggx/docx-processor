@@ -8,6 +8,10 @@ use Dom\Element;
 use Jaggx\DocxProcessor\Exception\CannotSaveDocument;
 use Jaggx\DocxProcessor\Exception\InvalidArgument;
 use Jaggx\DocxProcessor\Exception\InvalidTemplate;
+use Jaggx\DocxProcessor\Internal\ParagraphText;
+use Jaggx\DocxProcessor\Internal\Part;
+use Jaggx\DocxProcessor\Internal\TextPiece;
+use Jaggx\DocxProcessor\Internal\WordXml;
 use ZipArchive;
 
 final class Template

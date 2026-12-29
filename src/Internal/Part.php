@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Jaggx\DocxProcessor;
+namespace Jaggx\DocxProcessor\Internal;
 
 use Jaggx\DocxProcessor\Exception\InvalidTemplate;
 

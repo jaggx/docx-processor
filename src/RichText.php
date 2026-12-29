@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Jaggx\DocxProcessor;
 
 use Jaggx\DocxProcessor\Exception\InvalidArgument;
+use Jaggx\DocxProcessor\Internal\TextPiece;
 
 /**
  * Text of which the pieces can have their own formatting.
