@@ -70,6 +70,34 @@ it('accepts a main document part with another name', function (): void {
     expect(Template::open($path))->toBeInstanceOf(Template::class);
 });
 
+it('rejects a broken document part', function (string $xml): void {
+    Template::open(docxWithParts(['word/document.xml' => $xml]));
+})->with([
+    'empty' => '',
+    'malformed' => '<w:document',
+    'not a document' => '<other/>',
+    'DOCTYPE' => '<!DOCTYPE w:document><w:document '
+        . 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body/></w:document>',
+    'Strict' => '<w:document xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main"><w:body/></w:document>',
+])->throws(InvalidTemplate::class);
+
+it('rejects broken content types', function (): void {
+    $types = readPart(fixture('minimal.docx'), '[Content_Types].xml');
+
+    Template::open(docxWithParts(['[Content_Types].xml' => str_replace('</Types>', '', $types)]));
+})->throws(InvalidTemplate::class);
+
+it('rejects a broken header', function (): void {
+    $types = str_replace(
+        '</Types>',
+        '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument'
+            . '.wordprocessingml.header+xml"/></Types>',
+        readPart(fixture('minimal.docx'), '[Content_Types].xml'),
+    );
+
+    Template::open(docxWithParts(['[Content_Types].xml' => $types, 'word/header1.xml' => '<w:hdr']));
+})->throws(InvalidTemplate::class);
+
 it('reports an output that cannot be written', function (): void {
     Template::open(fixture('minimal.docx'))->saveAs(temporaryDirectory() . '/missing/out.docx');
 })->throws(CannotSaveDocument::class);
