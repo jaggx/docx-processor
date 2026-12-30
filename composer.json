@@ -1,6 +1,6 @@
 {
     "name": "jaggx/docx-processor",
-    "description": "A PHP library for processing Word (.docx) documents.",
+    "description": "Create Word documents from templates in PHP by filling in placeholders.",
     "license": "MIT",
     "type": "library",
     "require": {
