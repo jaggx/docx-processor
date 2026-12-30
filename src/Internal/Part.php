@@ -36,26 +36,27 @@ final class Part
     }
 
     /**
-     * @param list<TextPiece> $pieces
+     * @param array<list<TextPiece>> $values the pieces of each value, by name
      */
-    public function setText(string $name, array $pieces): void
+    public function setText(array $values): void
     {
-        $placeholder = '${' . $name . '}';
         $openings = null;
 
         foreach ($this->xml->paragraphs() as $paragraph) {
             $text = new ParagraphText($this->xml, $paragraph);
 
+            $name = $text->onlyName();
+
             // Finding the Blocks reads every paragraph, so it waits until one can be an opening marker.
-            if ($text->isOnly($placeholder)) {
-                $openings ??= $this->blocks->openings($name);
+            if ($name !== null && isset($values[$name])) {
+                $openings ??= $this->blocks->openings();
 
                 if (in_array($paragraph, $openings, true)) {
                     continue;
                 }
             }
 
-            if ($text->replaceAll($placeholder, $pieces)) {
+            if ($text->replaceAll($values)) {
                 $this->changed = true;
             }
         }

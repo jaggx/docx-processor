@@ -170,6 +170,16 @@ function fillBody(string $body, string|RichText $value, string $name = 'a'): str
 }
 
 /**
+ * Fills several names in a body in one call and returns the body that comes out.
+ *
+ * @param array<string|RichText> $values
+ */
+function fillAtOnce(string $body, array $values): string
+{
+    return editBody($body, static fn (Template $document): Template => $document->setMultipleText($values));
+}
+
+/**
  * Fills ${a} in a run with these properties and returns the properties of the run that comes out.
  */
 function formatRun(string $properties, RichText $value): string

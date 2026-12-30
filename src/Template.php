@@ -78,14 +78,25 @@ final class Template
      */
     public function setText(string $name, string|RichText $value): self
     {
-        if (!self::isName($name)) {
-            return $this;
-        }
+        return $this->setMultipleText([$name => $value]);
+    }
 
-        $pieces = is_string($value) ? [new TextPiece($value)] : $value->pieces;
+    /**
+     * Does the same as setText() for several names at once, which is faster than a call for each.
+     *
+     * A Placeholder inside a value is not filled by the same call.
+     *
+     * @param array<string|RichText> $values the values by name
+     */
+    public function setMultipleText(array $values): self
+    {
+        $pieces = array_map(
+            static fn (string|RichText $value): array => is_string($value) ? [new TextPiece($value)] : $value->pieces,
+            $values,
+        );
 
         foreach ($this->parts as $part) {
-            $part->setText($name, $pieces);
+            $part->setText($pieces);
         }
 
         return $this;

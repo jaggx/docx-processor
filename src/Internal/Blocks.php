@@ -25,11 +25,11 @@ final class Blocks
     }
 
     /**
-     * @return list<Element> the opening marker paragraph of each complete Block with this name
+     * @return list<Element> the opening marker paragraph of each complete Block
      */
-    public function openings(string $name): array
+    public function openings(): array
     {
-        return array_column($this->find($name), 0);
+        return array_column($this->find(), 0);
     }
 
     /**
@@ -50,9 +50,10 @@ final class Blocks
     }
 
     /**
+     * @param string|null $name only the Blocks with this name, or null for all Blocks
      * @return list<array{Element, Element}> the marker paragraphs of each complete Block, inner Blocks first
      */
-    private function find(string $name): array
+    private function find(?string $name = null): array
     {
         // Most documents have few Blocks or none, and this is much faster than reading every paragraph.
         if ($this->xml->paragraphs('[contains(., "/")]') === []) {
@@ -63,19 +64,24 @@ final class Blocks
         $openings = [];
 
         foreach ($this->xml->paragraphs() as $paragraph) {
-            $text = new ParagraphText($this->xml, $paragraph);
+            $marker = new ParagraphText($this->xml, $paragraph)->onlyName();
 
-            if ($text->isOnly('${' . $name . '}')) {
-                $openings[] = $paragraph;
-            } elseif ($text->isOnly('${/' . $name . '}')) {
+            if ($marker === null || ($name !== null && ltrim($marker, '/') !== $name)) {
+                continue;
+            }
+
+            if ($marker[0] !== '/') {
+                $openings[$marker][] = $paragraph;
+            } else {
+                $marker = substr($marker, 1);
                 $opening = array_find_key(
-                    array_reverse($openings, true),
+                    array_reverse($openings[$marker] ?? [], true),
                     static fn (Element $opening): bool => $opening->parentNode === $paragraph->parentNode,
                 );
 
                 if ($opening !== null) {
-                    $blocks[] = [$openings[$opening], $paragraph];
-                    unset($openings[$opening]);
+                    $blocks[] = [$openings[$marker][$opening], $paragraph];
+                    unset($openings[$marker][$opening]);
                 }
             }
         }

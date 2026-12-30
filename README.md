@@ -64,6 +64,17 @@ Your order 1042 is on its way.
 $document->setText('address', "1 Main Street\nLondon");
 ```
 
+`setMultipleText()` fills several placeholders at once, which is faster than a call for each:
+
+```php
+$document->setMultipleText([
+    'customer' => 'Ada',
+    'order' => '1042',
+]);
+```
+
+A placeholder inside one of these values is not filled by the same call.
+
 Names can contain letters, digits, `_`, `.` and `-`.
 
 ### Rich text
@@ -80,6 +91,8 @@ $document->setText(
         ->add(' on 1 May', italic: true, size: 9.5),
 );
 ```
+
+`setMultipleText()` accepts `RichText` values too.
 
 The options are `bold`, `italic`, `underline`, `color` (six hex digits) and `size` (in points). Anything you leave out follows the placeholder, and `false` turns bold, italic or underline off.
 
@@ -117,13 +130,15 @@ $items = [
 
 $document->cloneBlock('item', count($items), indexed: true);
 
+$values = [];
+
 foreach ($items as $index => $item) {
     $number = $index + 1;
-
-    $document
-        ->setText("description#$number", $item['description'])
-        ->setText("price#$number", $item['price']);
+    $values["description#$number"] = $item['description'];
+    $values["price#$number"] = $item['price'];
 }
+
+$document->setMultipleText($values);
 ```
 
 The result:

@@ -41,36 +41,39 @@ final class ParagraphText
     }
 
     /**
-     * Whether the paragraph has no other text than this, apart from spaces around it.
+     * The name in a paragraph with a single Placeholder or Block marker and no other text, apart from spaces around it.
+     *
+     * @return non-empty-string|null the name, which starts with a slash in a closing marker
      */
-    public function isOnly(string $text): bool
+    public function onlyName(): ?string
     {
-        return trim($this->text, ' ') === $text;
+        $isMatch = preg_match('~^ *\$\{(/?' . self::NAME_PATTERN . ')\} *$~Du', $this->text, $match) === 1;
+
+        return $isMatch ? $match[1] : null;
     }
 
     /**
-     * Replaces every occurrence of the Placeholder. The pieces start from the formatting of the run in which it starts.
+     * Replaces every Placeholder that has a value. The pieces start from the formatting of the run in which it starts.
      *
-     * @param list<TextPiece> $pieces
-     * @return bool whether there was an occurrence
+     * @param array<list<TextPiece>> $values the pieces of each value, by name
+     * @return bool whether there was such a Placeholder
      */
-    public function replaceAll(string $placeholder, array $pieces): bool
+    public function replaceAll(array $values): bool
     {
-        $pieces = array_values(array_filter($pieces, static fn (TextPiece $piece): bool => $piece->text !== ''));
-        $offsets = [];
-        $offset = strpos($this->text, $placeholder);
+        $pattern = '~\$\{(' . self::NAME_PATTERN . ')\}~u';
+        preg_match_all($pattern, $this->text, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        $isChanged = false;
 
-        while ($offset !== false) {
-            $offsets[] = $offset;
-            $offset = strpos($this->text, $placeholder, $offset + strlen($placeholder));
+        // From last to first, so that the offsets of the remaining Placeholders stay correct.
+        foreach (array_reverse($matches) as [[$placeholder, $offset], [$name]]) {
+            if (isset($values[$name])) {
+                $pieces = array_filter($values[$name], static fn (TextPiece $piece): bool => $piece->text !== '');
+                $this->replace($offset, $offset + strlen($placeholder), array_values($pieces));
+                $isChanged = true;
+            }
         }
 
-        // From last to first, so that the offsets of the remaining occurrences stay correct.
-        foreach (array_reverse($offsets) as $offset) {
-            $this->replace($offset, $offset + strlen($placeholder), $pieces);
-        }
-
-        return $offsets !== [];
+        return $isChanged;
     }
 
     /**
