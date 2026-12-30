@@ -8,8 +8,6 @@ use Dom\Element;
 use Dom\Node;
 
 /**
- * The Blocks of a part. They are looked up again for every operation, so there is no state to keep in sync.
- *
  * @internal
  */
 final class Blocks
@@ -185,8 +183,6 @@ final class Blocks
     }
 
     /**
-     * Appends a Clone index to every name in the nodes, Block markers included.
-     *
      * @param list<Node> $clone
      */
     private function appendIndex(array $clone, string $index): void

@@ -83,7 +83,6 @@ final class ParagraphText
     {
         preg_match_all('~\$\{/?' . self::NAME_PATTERN . '\K\}~u', $this->text, $braces, PREG_OFFSET_CAPTURE);
 
-        // From last to first, so that the remaining offsets stay correct.
         foreach (array_reverse($braces[0]) as [, $offset]) {
             $start = $this->startOf($offset);
             $element = $this->textElements[$start];
@@ -244,9 +243,6 @@ final class ParagraphText
         }
     }
 
-    /**
-     * Puts the text before the Placeholder, the value and the text after it in the run of $element.
-     */
     private function insert(Element $element, string $before, string $value, string $after): void
     {
         $pieces = preg_split('/([\n\t])/', $value, flags: PREG_SPLIT_DELIM_CAPTURE) ?: [''];

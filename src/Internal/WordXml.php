@@ -11,8 +11,6 @@ use Jaggx\DocxProcessor\Exception\InvalidTemplate;
 use Throwable;
 
 /**
- * The XML of a WordprocessingML part, with the means to query it and to create elements for it.
- *
  * Queries know the prefixes w, w14 and wp, whatever prefixes the document itself uses.
  *
  * @internal

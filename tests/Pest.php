@@ -24,8 +24,6 @@ function temporaryDirectory(): string
 }
 
 /**
- * Copies minimal.docx with some of its parts replaced or added.
- *
  * @param array<string, string> $parts
  */
 function docxWithParts(array $parts): string
@@ -147,8 +145,6 @@ function fill(string $template, array $values): string
 }
 
 /**
- * Edits a document with this body and returns the body that comes out.
- *
  * @param Closure(Template): mixed $edit
  */
 function editBody(string $body, Closure $edit): string
@@ -161,17 +157,12 @@ function editBody(string $body, Closure $edit): string
     return (string) preg_replace('~^.*<w:body>|<w:sectPr(?!.*<w:sectPr).*$~s', '', $xml);
 }
 
-/**
- * Fills ${a} in a body and returns the body that comes out.
- */
 function fillBody(string $body, string|RichText $value, string $name = 'a'): string
 {
     return editBody($body, static fn (Template $document): Template => $document->setText($name, $value));
 }
 
 /**
- * Fills several names in a body in one call and returns the body that comes out.
- *
  * @param array<string|RichText> $values
  */
 function fillAtOnce(string $body, array $values): string
@@ -179,9 +170,6 @@ function fillAtOnce(string $body, array $values): string
     return editBody($body, static fn (Template $document): Template => $document->setMultipleText($values));
 }
 
-/**
- * Fills ${a} in a run with these properties and returns the properties of the run that comes out.
- */
 function formatRun(string $properties, RichText $value): string
 {
     $body = '<w:p><w:r><w:rPr>' . $properties . '</w:rPr><w:t>${a}</w:t></w:r></w:p>';
@@ -203,7 +191,7 @@ function paragraph(string $text): string
 }
 
 /**
- * Applies an operation to blocks.docx and returns the text of its body, one line per paragraph.
+ * Returns the text of the edited body, one line per paragraph.
  *
  * @param Closure(Template): mixed $edit
  */
