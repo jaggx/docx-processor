@@ -197,7 +197,52 @@ it('finds the numbering part through its relationship', function (string $target
     'relative' => ['lists/n.xml', 'word/lists/n.xml'],
     'parent folder' => ['../n.xml', 'n.xml'],
     'absolute' => ['/custom/n.xml', 'custom/n.xml'],
+    'other case' => ['Lists/N.xml', 'word/lists/n.xml'],
+    'encoded space' => ['my%20lists.xml', 'word/my lists.xml'],
+    'encoded name in the zip' => ['my%20lists.xml', 'word/my%20lists.xml'],
 ]);
+
+it('replaces a numbering part that is registered but missing', function (): void {
+    $types = str_replace(
+        '</Types>',
+        '<Override PartName="/word/Numbering.xml" ContentType="application/vnd.openxmlformats-officedocument'
+            . '.wordprocessingml.numbering+xml"/></Types>',
+        readPart(fixture('minimal.docx'), '[Content_Types].xml'),
+    );
+    $template = docxWithParts([
+        '[Content_Types].xml' => $types,
+        'word/_rels/document.xml.rels' => '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/'
+            . 'relationships"><Relationship Id="rId1" Target="Numbering.xml" '
+            . 'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering"/></Relationships>',
+    ]);
+
+    $unchanged = save(Template::open($template), $template);
+    expect(file_get_contents($unchanged))->toBe(file_get_contents($template));
+
+    $output = save(Template::open($template)->insertBulletList('text', ['1']), $template);
+
+    expect(listFormats($output)[0])->toBe(['1' => 'bullet'])
+        ->and(substr_count(readPart($output, 'word/_rels/document.xml.rels'), 'relationships/numbering"'))->toBe(1)
+        ->and(substr_count(strtolower(readPart($output, '[Content_Types].xml')), '"/word/numbering.xml"'))->toBe(1);
+});
+
+it('numbers new lists after the highest id in the template', function (): void {
+    $list = '<w:num w:numId="%d"><w:abstractNumId w:val="0"/></w:num>';
+    $template = docxWithParts([
+        'word/_rels/document.xml.rels' => '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/'
+            . 'relationships"><Relationship Id="rId1" Target="numbering.xml" '
+            . 'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering"/></Relationships>',
+        'word/numbering.xml' => '<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            . '<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/></w:lvl></w:abstractNum>'
+            . sprintf($list, 9) . sprintf($list, 4) . '<w:numIdMacAtCleanup w:val="1"/></w:numbering>',
+    ]);
+    $document = Template::open($template)
+        ->insertNumberedList('text', ['${b}', '${c}'])
+        ->insertBulletList('b', ['1'])
+        ->insertNumberedList('c', ['2']);
+
+    expect(array_keys(listFormats(save($document, $template))[0]))->toBe([9, 4, 10, 11, 12]);
+});
 
 it('rejects a broken numbering part', function (): void {
     $template = fixture('lists-and-tables.docx');

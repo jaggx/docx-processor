@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace Jaggx\DocxProcessor\Internal;
 
 use Dom\Element;
-use Dom\XMLDocument;
 use Jaggx\DocxProcessor\Exception\InvalidTemplate;
-use ZipArchive;
 
 /**
  * The part with the definitions of all lists, which the body, headers and footers share.
@@ -19,17 +17,14 @@ final class Numbering
     private const string RELATIONSHIP_TYPE
         = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering';
 
-    private const string CONTENT_TYPE
-        = 'application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml';
-
-    private const string EMPTY_RELATIONSHIPS
-        = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>';
+    private const string CONTENT_TYPE = Package::CONTENT_TYPE_PREFIX . 'numbering+xml';
 
     private const string EMPTY_NUMBERING = '<w:numbering xmlns:w="' . WordXml::WORD_NAMESPACE . '"/>';
 
     private readonly Element $root;
 
-    private bool $changed = false;
+    /** The last list that was added, which has the highest numId. */
+    private ?Element $lastList = null;
 
     /** The numId of the list that all bullet lists share. */
     private ?int $bulletList = null;
@@ -38,59 +33,29 @@ final class Numbering
     private ?int $numberedDefinition = null;
 
     /**
-     * @param array<string, string> $registration the files that make a new part known, by their name in the zip
+     * @param string|null $name the name of the part, or null if the template does not have one
      */
     private function __construct(
-        private readonly string $name,
+        private readonly Package $package,
+        private ?string $name,
         private readonly WordXml $xml,
-        private readonly array $registration,
     ) {
         $this->root = $xml->elements('/w:numbering')[0]
             ?? throw new InvalidTemplate('The template has a numbering part without a numbering element.');
     }
 
     /**
-     * @throws InvalidTemplate if the relationships or the numbering part are broken
+     * @throws InvalidTemplate if the numbering part is broken
      */
-    public static function open(ZipArchive $zip, string $mainPart): self
+    public static function open(Package $package): self
     {
-        $directory = dirname($mainPart) === '.' ? '' : dirname($mainPart) . '/';
-        $relationshipsName = $directory . '_rels/' . basename($mainPart) . '.rels';
-        $relationships = WordXml::parse($zip->getFromName($relationshipsName) ?: self::EMPTY_RELATIONSHIPS);
-        $ids = [];
+        $name = $package->relatedPart(self::RELATIONSHIP_TYPE);
 
-        foreach ($relationships->documentElement->childNodes ?? [] as $node) {
-            if (!$node instanceof Element) {
-                continue;
-            }
-
-            if ($node->getAttribute('Type') === self::RELATIONSHIP_TYPE) {
-                $name = self::resolve($directory, (string) $node->getAttribute('Target'));
-
-                return new self($name, WordXml::fromString((string) $zip->getFromName($name)), []);
-            }
-
-            $ids[] = $node->getAttribute('Id');
-        }
-
-        $file = self::unused('numbering%s.xml', static fn (string $file): bool
-            => $zip->locateName($directory . $file, ZipArchive::FL_NOCASE) !== false);
-        $contentTypes = WordXml::parse((string) $zip->getFromName('[Content_Types].xml'));
-
-        self::append($relationships, 'Relationship', [
-            'Id' => self::unused('rIdNumbering%s', static fn (string $id): bool => in_array($id, $ids, true)),
-            'Type' => self::RELATIONSHIP_TYPE,
-            'Target' => $file,
-        ]);
-        self::append($contentTypes, 'Override', [
-            'PartName' => '/' . $directory . $file,
-            'ContentType' => self::CONTENT_TYPE,
-        ]);
-
-        return new self($directory . $file, WordXml::fromString(self::EMPTY_NUMBERING), [
-            $relationshipsName => (string) $relationships->saveXml(),
-            '[Content_Types].xml' => (string) $contentTypes->saveXml(),
-        ]);
+        return new self(
+            $package,
+            $name,
+            WordXml::fromString($name === null ? self::EMPTY_NUMBERING : $package->read($name)),
+        );
     }
 
     /**
@@ -113,11 +78,11 @@ final class Numbering
     }
 
     /**
-     * @return array<string, string> the changed files by their name in the zip
+     * @return array<string, string> the content of the part by its name, or nothing if it has not changed
      */
-    public function changedFiles(): array
+    public function changedParts(): array
     {
-        return $this->changed ? [$this->name => $this->xml->toString()] + $this->registration : [];
+        return $this->lastList === null || $this->name === null ? [] : [$this->name => $this->xml->toString()];
     }
 
     private function addDefinition(string $format, string $text): int
@@ -145,15 +110,24 @@ final class Numbering
     private function addList(int $definition, Element ...$overrides): int
     {
         // A numId of 0 means that a paragraph is not in a list.
-        $id = max(0, $this->highestId('num', 'numId')) + 1;
+        $id = 1 + ($this->lastList === null
+            ? max(0, $this->highestId('num', 'numId'))
+            : (int) $this->lastList->getAttributeNS(WordXml::WORD_NAMESPACE, 'numId'));
         $list = $this->element(
             'num',
             ['numId' => (string) $id],
             $this->element('abstractNumId', ['val' => (string) $definition]),
             ...$overrides,
         );
-        $this->xml->insertInOrder($this->root, $list, ['numPicBullet', 'abstractNum', 'num']);
-        $this->changed = true;
+
+        if ($this->lastList === null) {
+            $this->xml->insertInOrder($this->root, $list, ['numPicBullet', 'abstractNum', 'num']);
+            $this->name ??= $this->package->addPart('numbering', self::CONTENT_TYPE, self::RELATIONSHIP_TYPE);
+        } else {
+            $this->lastList->after($list);
+        }
+
+        $this->lastList = $list;
 
         return $id;
     }
@@ -178,56 +152,5 @@ final class Numbering
         $element->append(...$children);
 
         return $element;
-    }
-
-    /**
-     * @param array<string, string> $attributes
-     */
-    private static function append(XMLDocument $document, string $name, array $attributes): void
-    {
-        $root = $document->documentElement;
-
-        if ($root === null) {
-            return;
-        }
-
-        $prefix = $root->prefix === null ? '' : $root->prefix . ':';
-        $element = $document->createElementNS($root->namespaceURI, $prefix . $name);
-
-        foreach ($attributes as $attribute => $value) {
-            $element->setAttribute($attribute, $value);
-        }
-
-        $root->append($element);
-    }
-
-    /**
-     * @param callable(string): bool $isUsed
-     */
-    private static function unused(string $format, callable $isUsed): string
-    {
-        for ($number = 1; $isUsed($name = sprintf($format, $number === 1 ? '' : $number)); $number++) {
-            continue;
-        }
-
-        return $name;
-    }
-
-    /**
-     * @return string the name in the zip of the target of a relationship
-     */
-    private static function resolve(string $directory, string $target): string
-    {
-        $segments = [];
-
-        foreach (explode('/', str_starts_with($target, '/') ? $target : $directory . $target) as $segment) {
-            if ($segment === '..') {
-                array_pop($segments);
-            } elseif ($segment !== '' && $segment !== '.') {
-                $segments[] = $segment;
-            }
-        }
-
-        return implode('/', $segments);
     }
 }
