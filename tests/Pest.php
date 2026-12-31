@@ -9,6 +9,7 @@ use Jaggx\DocxProcessor\Template;
 
 const TABLE = '<w:tbl><w:tblPr/><w:tblGrid/><w:tr><w:tc><w:p/></w:tc></w:tr></w:tbl>';
 const RED_RUN = '<w:r><w:rPr><w:color w:val="FF0000"/></w:rPr><w:t xml:space="preserve">X</w:t></w:r>';
+const BULLETS = '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>';
 
 function temporaryDirectory(): string
 {
@@ -118,7 +119,9 @@ function expectValidChanges(string $template, string $output): void
         $name = (string) $zip->getNameIndex($index);
         $xml = (string) $zip->getFromIndex($index);
 
-        if ($xml !== readPart($template, $name)) {
+        $isWordPart = $name !== '[Content_Types].xml' && !str_ends_with($name, '.rels');
+
+        if ($isWordPart && $xml !== readPart($template, $name)) {
             foreach (schemaErrors($xml) as $error) {
                 $errors[] = $name . ': ' . $error;
             }
@@ -201,4 +204,42 @@ function editBlocks(Closure $edit, string $fixture = 'blocks.docx'): string
     $edit($document);
 
     return strip_tags(str_replace('</w:p>', "\n", readPart(save($document, fixture($fixture)))));
+}
+
+/**
+ * Describes the edited body, one line per paragraph, with "[numId]" in front of list items.
+ *
+ * @param Closure(Template): mixed $edit
+ */
+function outline(string $body, Closure $edit): string
+{
+    $xml = editBody($body, $edit);
+    $xml = (string) preg_replace('~<w:numPr>.*?<w:numId w:val="(\d+)"/></w:numPr>~', '[$1] ', $xml);
+
+    return strip_tags(str_replace(['<w:br/>', '</w:p>'], ['|', "\n"], $xml));
+}
+
+/**
+ * @param list<string|RichText> $items
+ * @return Closure(Template): Template
+ */
+function bullets(array $items = ['1', '2']): Closure
+{
+    return static fn (Template $document): Template => $document->insertBulletList('a', $items);
+}
+
+/**
+ * @return array{array<string>, string} the format of each list by its numId, and the whole part
+ */
+function listFormats(string $path, string $part = 'word/numbering.xml'): array
+{
+    $xml = readPart($path, $part);
+    preg_match_all('~<w:abstractNum w:abstractNumId="(\d+)".*?<w:numFmt w:val="(\w+)"~s', $xml, $definitions);
+    preg_match_all('~<w:num w:numId="(\d+)"[^>]*><w:abstractNumId w:val="(\d+)"~', $xml, $lists);
+    $formats = array_combine($definitions[1], $definitions[2]);
+
+    return [
+        array_combine($lists[1], array_map(static fn (string $id): string => $formats[$id], $lists[2])),
+        $xml,
+    ];
 }

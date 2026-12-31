@@ -71,11 +71,35 @@ final class WordXml
         return (string) $this->document->saveXml();
     }
 
-    public function createElement(Element $sibling, string $name): Element
+    /**
+     * @param array<string, string> $attributes the values by name, without a prefix
+     */
+    public function createElement(Element $sibling, string $name, array $attributes = []): Element
     {
         $prefix = $sibling->prefix === null ? '' : $sibling->prefix . ':';
+        $element = $this->document->createElementNS(self::WORD_NAMESPACE, $prefix . $name);
 
-        return $this->document->createElementNS(self::WORD_NAMESPACE, $prefix . $name);
+        foreach ($attributes as $attribute => $value) {
+            $element->setAttributeNS(self::WORD_NAMESPACE, ($sibling->prefix ?? 'w') . ':' . $attribute, $value);
+        }
+
+        return $element;
+    }
+
+    /**
+     * Inserts a child at the place that the schema requires.
+     *
+     * @param list<string> $earlier the names of the children that come before the new one
+     */
+    public function insertInOrder(Element $parent, Element $child, array $earlier): void
+    {
+        $next = $parent->firstElementChild;
+
+        while ($next !== null && in_array($next->localName, $earlier, true)) {
+            $next = $next->nextElementSibling;
+        }
+
+        $parent->insertBefore($child, $next);
     }
 
     /**

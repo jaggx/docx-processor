@@ -18,25 +18,19 @@ final class ParagraphText
     /** A name with an optional Clone index, for use in a regex with the u flag. */
     public const string NAME_PATTERN = '[\p{L}\p{N}_.-]+(?:#\p{N}+)*';
 
-    private const string XML_NAMESPACE = 'http://www.w3.org/XML/1998/namespace';
-
     /** Run content that takes no space, so a Placeholder can continue after it. */
     private const array INVISIBLE = ['rPr', 'delText', 'lastRenderedPageBreak'];
-
-    /** The run properties that come before the last one a TextPiece can set, in the order the schema requires. */
-    private const array PROPERTY_ORDER = [
-        'rStyle', 'rFonts', 'b', 'bCs', 'i', 'iCs', 'caps', 'smallCaps', 'strike', 'dstrike', 'outline', 'shadow',
-        'emboss', 'imprint', 'noProof', 'snapToGrid', 'vanish', 'webHidden', 'color', 'spacing', 'w', 'kern',
-        'position', 'sz', 'szCs', 'highlight', 'u',
-    ];
 
     private readonly string $text;
 
     /** @var array<int, Element> the w:t elements by the offset in the text at which they start */
     private readonly array $textElements;
 
+    private readonly Runs $runs;
+
     public function __construct(private readonly WordXml $xml, Element $paragraph)
     {
+        $this->runs = new Runs($xml);
         [$this->text, $this->textElements] = $this->read($paragraph);
     }
 
@@ -60,20 +54,36 @@ final class ParagraphText
      */
     public function replaceAll(array $values): bool
     {
-        $pattern = '~\$\{(' . self::NAME_PATTERN . ')\}~u';
-        preg_match_all($pattern, $this->text, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
         $isChanged = false;
 
-        // From last to first, so that the offsets of the remaining Placeholders stay correct.
-        foreach (array_reverse($matches) as [[$placeholder, $offset], [$name]]) {
+        foreach ($this->placeholders() as [$name, $start, $end]) {
             if (isset($values[$name])) {
                 $pieces = array_filter($values[$name], static fn (TextPiece $piece): bool => $piece->text !== '');
-                $this->replace($offset, $offset + strlen($placeholder), array_values($pieces));
+                $this->replace($start, $end, array_values($pieces));
                 $isChanged = true;
             }
         }
 
         return $isChanged;
+    }
+
+    /**
+     * Replaces every Placeholder with this name with a run that has its formatting and no content.
+     *
+     * @return list<Element> the runs, in the order of the document
+     */
+    public function isolate(string $name): array
+    {
+        $runs = [];
+
+        foreach ($this->placeholders() as [$found, $start, $end]) {
+            if ($found === $name) {
+                [$element, $before, $after] = $this->cut($start, $end);
+                $runs = [...$this->insertRuns($element, $before, [new TextPiece('')], $after), ...$runs];
+            }
+        }
+
+        return $runs;
     }
 
     /**
@@ -86,8 +96,23 @@ final class ParagraphText
         foreach (array_reverse($braces[0]) as [, $offset]) {
             $start = $this->startOf($offset);
             $element = $this->textElements[$start];
-            $this->setContent($element, substr_replace($element->textContent ?? '', $index, $offset - $start, 0));
+            $this->runs->setContent($element, substr_replace($element->textContent ?? '', $index, $offset - $start, 0));
         }
+    }
+
+    /**
+     * @return list<array{string, int, int}> the name, start and end of each Placeholder, from last to first, so that
+     *     the offsets of the remaining Placeholders stay correct during an edit
+     */
+    private function placeholders(): array
+    {
+        $pattern = '~\$\{(' . self::NAME_PATTERN . ')\}~u';
+        preg_match_all($pattern, $this->text, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+
+        return array_map(
+            static fn (array $match): array => [$match[1][0], $match[0][1], $match[0][1] + strlen($match[0][0])],
+            array_reverse($matches),
+        );
     }
 
     /**
@@ -127,6 +152,22 @@ final class ParagraphText
      */
     private function replace(int $start, int $end, array $pieces): void
     {
+        [$element, $before, $after] = $this->cut($start, $end);
+
+        if (count($pieces) > 1 || ($pieces[0]->properties ?? []) !== []) {
+            $this->insertRuns($element, $before, $pieces, $after);
+        } else {
+            $this->runs->insert($element, $before, $pieces[0]->text ?? '', $after);
+        }
+    }
+
+    /**
+     * Removes the text from the elements after the one in which it starts.
+     *
+     * @return array{Element, string, string} the element in which it starts, and the text to keep before and after
+     */
+    private function cut(int $start, int $end): array
+    {
         $first = $this->startOf($start);
         $last = $this->startOf($end - 1);
 
@@ -136,164 +177,46 @@ final class ParagraphText
 
         foreach ($this->textElements as $at => $covered) {
             if ($at > $first && $at <= $last) {
-                $this->setContent($covered, $at === $last ? $after : '');
+                $this->runs->setContent($covered, $at === $last ? $after : '');
             }
         }
 
-        $after = $first === $last ? $after : '';
-
-        if (count($pieces) > 1 || ($pieces[0]->properties ?? []) !== []) {
-            $this->insertRuns($element, $before, $pieces, $after);
-        } else {
-            $this->insert($element, $before, $pieces[0]->text ?? '', $after);
-        }
+        return [$element, $before, $first === $last ? $after : ''];
     }
 
     /**
      * Splits the run of $element at the Placeholder and puts a run for each piece in between.
      *
      * @param list<TextPiece> $pieces
+     * @return list<Element> the runs of the pieces
      */
-    private function insertRuns(Element $element, string $before, array $pieces, string $after): void
+    private function insertRuns(Element $element, string $before, array $pieces, string $after): array
     {
         $run = $element->parentElement;
 
         if ($run === null) {
-            return;
+            return [];
         }
 
-        $rest = $this->copyWithoutContent($run);
+        $rest = $this->runs->copyWithoutContent($run);
 
         if ($after !== '') {
-            $this->setContent($this->appendText($rest), $after);
+            $this->runs->setContent($this->runs->appendText($rest), $after);
         }
 
         while ($element->nextSibling !== null) {
             $rest->append($element->nextSibling);
         }
 
-        if ($this->hasContent($rest)) {
+        if ($this->runs->hasContent($rest)) {
             $run->after($rest);
         }
 
-        foreach (array_reverse($pieces) as $piece) {
-            $new = $this->copyWithoutContent($run);
-            $this->setProperties($new, $piece->properties);
-            $this->insert($this->appendText($new), '', $piece->text, '');
-            $run->after($new);
-        }
+        $new = array_map(fn (TextPiece $piece): Element => $this->runs->create($run, $piece), $pieces);
+        $run->after(...$new);
 
-        $this->setContent($element, $before);
-    }
+        $this->runs->setContent($element, $before);
 
-    private function copyWithoutContent(Element $run): Element
-    {
-        $copy = $this->xml->createElement($run, 'r');
-
-        foreach ($this->xml->elements('w:rPr', $run) as $properties) {
-            $copy->append($properties->cloneNode(true));
-        }
-
-        return $copy;
-    }
-
-    private function appendText(Element $run): Element
-    {
-        $element = $this->xml->createElement($run, 't');
-        $run->append($element);
-
-        return $element;
-    }
-
-    /**
-     * @param array<string, string|null> $values the w:val of each property, or null for none, by element name
-     */
-    private function setProperties(Element $run, array $values): void
-    {
-        if ($values === []) {
-            return;
-        }
-
-        $properties = $this->xml->elements('w:rPr', $run)[0] ?? null;
-
-        if ($properties === null) {
-            $properties = $this->xml->createElement($run, 'rPr');
-            $run->prepend($properties);
-        }
-
-        foreach ($values as $name => $value) {
-            foreach ($this->xml->elements('w:' . $name, $properties) as $existing) {
-                $existing->remove();
-            }
-
-            $new = $this->xml->createElement($run, $name);
-
-            if ($value !== null) {
-                $new->setAttributeNS(WordXml::WORD_NAMESPACE, ($run->prefix ?? 'w') . ':val', $value);
-            }
-
-            $earlier = array_slice(self::PROPERTY_ORDER, 0, (int) array_search($name, self::PROPERTY_ORDER, true));
-            $next = $properties->firstElementChild;
-
-            while ($next !== null && in_array($next->localName, $earlier, true)) {
-                $next = $next->nextElementSibling;
-            }
-
-            $properties->insertBefore($new, $next);
-        }
-    }
-
-    private function insert(Element $element, string $before, string $value, string $after): void
-    {
-        $pieces = preg_split('/([\n\t])/', $value, flags: PREG_SPLIT_DELIM_CAPTURE) ?: [''];
-        $pieces[0] = $before . $pieces[0];
-        $pieces[count($pieces) - 1] .= $after;
-
-        $position = $element;
-
-        foreach (array_slice($pieces, 1) as $index => $piece) {
-            $isSeparator = $index % 2 === 0;
-
-            if (!$isSeparator && $piece === '') {
-                continue;
-            }
-
-            $new = $this->xml->createElement($element, $isSeparator ? ($piece === "\t" ? 'tab' : 'br') : 't');
-
-            if (!$isSeparator) {
-                $this->setContent($new, $piece);
-            }
-
-            $position->after($new);
-            $position = $new;
-        }
-
-        // The run stays even when it becomes empty, because its parent may require one.
-        $this->setContent($element, $pieces[0], keepRun: true);
-    }
-
-    /**
-     * Sets the text of a w:t, or removes it when there is none, together with a run left without content.
-     */
-    private function setContent(Element $element, string $text, bool $keepRun = false): void
-    {
-        if ($text !== '') {
-            $element->textContent = $text;
-            $element->setAttributeNS(self::XML_NAMESPACE, 'xml:space', 'preserve');
-
-            return;
-        }
-
-        $run = $element->parentElement;
-        $element->remove();
-
-        if (!$keepRun && $run !== null && !$this->hasContent($run)) {
-            $run->remove();
-        }
-    }
-
-    private function hasContent(Element $run): bool
-    {
-        return $this->xml->elements('*[not(self::w:rPr)]', $run) !== [];
+        return $new;
     }
 }

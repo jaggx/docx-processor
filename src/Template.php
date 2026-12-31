@@ -8,6 +8,7 @@ use Dom\Element;
 use Jaggx\DocxProcessor\Exception\CannotSaveDocument;
 use Jaggx\DocxProcessor\Exception\InvalidArgument;
 use Jaggx\DocxProcessor\Exception\InvalidTemplate;
+use Jaggx\DocxProcessor\Internal\Numbering;
 use Jaggx\DocxProcessor\Internal\ParagraphText;
 use Jaggx\DocxProcessor\Internal\Part;
 use Jaggx\DocxProcessor\Internal\TextPiece;
@@ -30,8 +31,11 @@ final class Template
     /**
      * @param array<string, Part> $parts the parts that can contain Placeholders, by their name in the zip
      */
-    private function __construct(private readonly string $path, private readonly array $parts)
-    {
+    private function __construct(
+        private readonly string $path,
+        private readonly array $parts,
+        private readonly Numbering $numbering,
+    ) {
     }
 
     /**
@@ -53,7 +57,9 @@ final class Template
             // The main part is not always word/document.xml, so parts are recognised by their content type.
             $contentTypes = self::contentTypes($zip);
 
-            if (!in_array(self::MAIN_CONTENT_TYPE, $contentTypes, true)) {
+            $mainPart = array_search(self::MAIN_CONTENT_TYPE, $contentTypes, true);
+
+            if ($mainPart === false) {
                 throw new InvalidTemplate("The template \"$path\" is not a .docx file.");
             }
 
@@ -62,11 +68,13 @@ final class Template
             foreach (array_intersect($contentTypes, self::EDITABLE_CONTENT_TYPES) as $name => $type) {
                 $parts[$name] = Part::fromXml((string) $zip->getFromName($name));
             }
+
+            $numbering = Numbering::open($zip, $mainPart);
         } finally {
             $zip->close();
         }
 
-        return new self($path, $parts);
+        return new self($path, $parts, $numbering);
     }
 
     /**
@@ -100,6 +108,61 @@ final class Template
         }
 
         return $this;
+    }
+
+    /**
+     * Replaces every occurrence of the Placeholder ${name} in the body, headers and footers with a list.
+     *
+     * The paragraph is split: the text before and after the Placeholder gets its own paragraph, if there is any.
+     * The items are in the formatting of the Placeholder, which a RichText can override.
+     * Every numbered list starts at 1. An empty list only removes the Placeholder.
+     * A name that is not in the document is ignored, and so is the opening marker of a Block.
+     */
+    public function insertList(string $name, BulletList|NumberedList $list): self
+    {
+        if ($list->items === []) {
+            return $this->setText($name, '');
+        }
+
+        $numId = $list instanceof BulletList ? $this->numbering->bulletList(...) : $this->numbering->numberedList(...);
+
+        foreach ($this->parts as $part) {
+            $part->insertList($name, $list->items, $numId);
+        }
+
+        return $this;
+    }
+
+    /**
+     * Does the same as insertList() with the items in an array.
+     *
+     * @param array<string|RichText> $items
+     */
+    public function insertBulletList(string $name, array $items): self
+    {
+        $list = BulletList::create();
+
+        foreach ($items as $item) {
+            $list->addItem($item);
+        }
+
+        return $this->insertList($name, $list);
+    }
+
+    /**
+     * Does the same as insertList() with the items in an array.
+     *
+     * @param array<string|RichText> $items
+     */
+    public function insertNumberedList(string $name, array $items): self
+    {
+        $list = NumberedList::create();
+
+        foreach ($items as $item) {
+            $list->addItem($item);
+        }
+
+        return $this->insertList($name, $list);
     }
 
     /**
@@ -171,8 +234,10 @@ final class Template
         }
 
         $changedParts = array_filter($this->parts, static fn (Part $part): bool => $part->changed);
+        $changedFiles = array_map(static fn (Part $part): string => $part->toXml(), $changedParts)
+            + $this->numbering->changedFiles();
 
-        if ($changedParts === []) {
+        if ($changedFiles === []) {
             return true;
         }
 
@@ -182,8 +247,8 @@ final class Template
             return false;
         }
 
-        foreach ($changedParts as $name => $part) {
-            if (!$zip->addFromString($name, $part->toXml())) {
+        foreach ($changedFiles as $name => $xml) {
+            if (!$zip->addFromString($name, $xml)) {
                 return false;
             }
         }

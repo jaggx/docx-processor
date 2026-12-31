@@ -12,6 +12,7 @@ Design the document in Word, write placeholders such as `${customer}` where the 
 
 - **Text:** replace placeholders in the body, headers and footers.
 - **Rich text:** set different style options for each piece of a value.
+- **Lists:** put a bullet or numbered list in place of a placeholder.
 - **Blocks:** clone, keep or remove whole parts of a document.
 
 ## Requirements
@@ -96,6 +97,40 @@ $document->setText(
 
 The options are `bold`, `italic`, `underline`, `color` (six hex digits) and `size` (in points). Anything you leave out follows the placeholder, and `false` turns bold, italic or underline off.
 
+### Bullet and numbered lists
+
+Put a list in place of a placeholder:
+
+```php
+$document->insertBulletList('notes', ['Fragile', 'Keep dry']);
+$document->insertNumberedList('steps', ['Unpack', 'Plug in']);
+```
+
+Text next to the placeholder gets its own paragraph. `Items: ${notes} as agreed.` becomes:
+
+```text
+Items:
+  • Fragile
+  • Keep dry
+as agreed.
+```
+
+You can also build a list item by item, and use `RichText` for any item:
+
+```php
+use Jaggx\DocxProcessor\BulletList;
+
+$list = BulletList::create()
+    ->addItem('Keep dry')
+    ->addItem(RichText::create()->add('Fragile', bold: true));
+
+$document->insertList('notes', $list);
+```
+
+`NumberedList` works the same way. The items and their bullets or numbers follow the formatting of the placeholder.
+
+Every numbered list starts at 1. If the list is inside a block, clone the block first and then insert the list. Otherwise the numbers continue across the copies.
+
 ### Blocks
 
 A block is the content between two markers, each alone in its own paragraph:
@@ -162,6 +197,7 @@ Every exception implements `DocxProcessorException`, in the namespace `Jaggx\Doc
 
 ## Limitations
 
+- Lists have one level.
 - Both markers of a block must be in the same body, table cell, header or footer, so a block cannot repeat table rows.
 - Files saved as "Strict Open XML Document" are not supported. Save them as a normal Word document (`.docx`) first.
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Jaggx\DocxProcessor\Internal;
 
+use Closure;
+use Dom\Element;
 use Jaggx\DocxProcessor\Exception\InvalidTemplate;
 
 /**
@@ -17,9 +19,12 @@ final class Part
 
     private readonly Blocks $blocks;
 
+    private readonly Lists $lists;
+
     private function __construct(private readonly WordXml $xml)
     {
         $this->blocks = new Blocks($xml);
+        $this->lists = new Lists($xml);
     }
 
     /**
@@ -40,23 +45,21 @@ final class Part
      */
     public function setText(array $values): void
     {
-        $openings = null;
-
-        foreach ($this->xml->paragraphs() as $paragraph) {
-            $text = new ParagraphText($this->xml, $paragraph);
-
-            $name = $text->onlyName();
-
-            // Finding the Blocks reads every paragraph, so it waits until one can be an opening marker.
-            if ($name !== null && isset($values[$name])) {
-                $openings ??= $this->blocks->openings();
-
-                if (in_array($paragraph, $openings, true)) {
-                    continue;
-                }
-            }
-
+        foreach ($this->fillableParagraphs($values) as $text) {
             if ($text->replaceAll($values)) {
+                $this->changed = true;
+            }
+        }
+    }
+
+    /**
+     * @param non-empty-list<list<TextPiece>> $items
+     * @param Closure(): int $numId gives the numId for each list that is inserted
+     */
+    public function insertList(string $name, array $items, Closure $numId): void
+    {
+        foreach ($this->fillableParagraphs([$name => $items]) as $paragraph => $text) {
+            if ($this->lists->insert($paragraph, $text->isolate($name), $items, $numId)) {
                 $this->changed = true;
             }
         }
@@ -69,6 +72,31 @@ final class Part
     {
         if ($this->blocks->clone($name, $count, $indexed)) {
             $this->changed = true;
+        }
+    }
+
+    /**
+     * @param array<mixed> $values the values by name
+     * @return iterable<Element, ParagraphText> the text by paragraph, without the opening markers with these names
+     */
+    private function fillableParagraphs(array $values): iterable
+    {
+        $openings = null;
+
+        foreach ($this->xml->paragraphs() as $paragraph) {
+            $text = new ParagraphText($this->xml, $paragraph);
+            $name = $text->onlyName();
+
+            // Finding the Blocks reads every paragraph, so it waits until one can be an opening marker.
+            if ($name !== null && isset($values[$name])) {
+                $openings ??= $this->blocks->openings();
+
+                if (in_array($paragraph, $openings, true)) {
+                    continue;
+                }
+            }
+
+            yield $paragraph => $text;
         }
     }
 }
