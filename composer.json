@@ -1,6 +1,15 @@
 {
     "name": "jaggx/docx-processor",
     "description": "Create Word documents from templates in PHP by filling in placeholders.",
+    "keywords": [
+        "php",
+        "docx",
+        "word",
+        "ooxml",
+        "wordprocessingml",
+        "template-engine",
+        "document-generation"
+    ],
     "license": "MIT",
     "type": "library",
     "require": {
