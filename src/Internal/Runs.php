@@ -38,6 +38,27 @@ final class Runs
         return $new;
     }
 
+    /**
+     * Adds the pieces to a new paragraph, in the formatting of $run.
+     *
+     * @param list<TextPiece> $pieces
+     */
+    public function fill(Element $paragraph, Element $run, array $pieces): void
+    {
+        // The paragraph mark gives a bullet or number its formatting, and an empty paragraph its height.
+        foreach ($this->xml->elements('w:rPr[*]', $run) as $format) {
+            $this->xml->properties($paragraph, 'pPr')->append($format->cloneNode(true));
+        }
+
+        $this->xml->remove('w:pPr/w:rPr/w:rPrChange', $paragraph);
+
+        foreach ($pieces as $piece) {
+            if ($piece->text !== '') {
+                $paragraph->append($this->create($run, $piece));
+            }
+        }
+    }
+
     public function copyWithoutContent(Element $run): Element
     {
         $copy = $this->xml->createElement($run, 'r');

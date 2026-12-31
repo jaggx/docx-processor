@@ -12,9 +12,6 @@ use Dom\Node;
  */
 final class Blocks
 {
-    /** The elements that make up the text of a container. The others are properties and range markup. */
-    private const array BLOCK_LEVEL = ['p', 'tbl', 'sdt', 'customXml', 'altChunk'];
-
     /** Ranges with a start and an end element that can be in different paragraphs. */
     private const array RANGES = ['bookmark', 'commentRange'];
 
@@ -199,14 +196,7 @@ final class Blocks
      */
     private function removeUnlessNeeded(Element $paragraph): void
     {
-        $previous = self::neighbour($paragraph, true);
-        $next = self::neighbour($paragraph, false);
-
-        // Word merges tables that touch, and a cell must end with a paragraph.
-        $isNeeded = ($previous === null || $previous->localName === 'tbl')
-            && ($next === null || ($previous !== null && $next->localName === 'tbl'));
-
-        if (!$isNeeded && $this->xml->elements('w:pPr/w:sectPr', $paragraph) === []) {
+        if (!$this->xml->needsParagraph($paragraph)) {
             $paragraph->remove();
 
             return;
@@ -214,20 +204,6 @@ final class Blocks
 
         // An empty list item would still show its bullet or number.
         $this->xml->remove('*[not(self::w:pPr)] | w:pPr/w:numPr', $paragraph);
-    }
-
-    /**
-     * @return Element|null the nearest paragraph, table or the like before or after the paragraph
-     */
-    private static function neighbour(Element $paragraph, bool $isBefore): ?Element
-    {
-        $element = $paragraph;
-
-        do {
-            $element = $isBefore ? $element->previousElementSibling : $element->nextElementSibling;
-        } while ($element !== null && !in_array($element->localName, self::BLOCK_LEVEL, true));
-
-        return $element;
     }
 
     /**

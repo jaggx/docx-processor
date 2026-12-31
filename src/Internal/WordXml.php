@@ -23,6 +23,9 @@ final class WordXml
 
     private const string DRAWING_NAMESPACE = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
 
+    /** The elements that make up the text of a container. The others are properties and range markup. */
+    private const array BLOCK_LEVEL = ['p', 'tbl', 'sdt', 'customXml', 'altChunk'];
+
     private readonly XPath $xpath;
 
     private function __construct(private readonly XMLDocument $document)
@@ -74,7 +77,7 @@ final class WordXml
     /**
      * @param array<string, string> $attributes the values by name, without a prefix
      */
-    public function createElement(Element $sibling, string $name, array $attributes = []): Element
+    public function createElement(Element $sibling, string $name, array $attributes = [], Element ...$children): Element
     {
         $prefix = $sibling->prefix === null ? '' : $sibling->prefix . ':';
         $element = $this->document->createElementNS(self::WORD_NAMESPACE, $prefix . $name);
@@ -82,6 +85,8 @@ final class WordXml
         foreach ($attributes as $attribute => $value) {
             $element->setAttributeNS(self::WORD_NAMESPACE, ($sibling->prefix ?? 'w') . ':' . $attribute, $value);
         }
+
+        $element->append(...$children);
 
         return $element;
     }
@@ -122,6 +127,20 @@ final class WordXml
         }
 
         $parent->insertBefore($child, $next);
+    }
+
+    /**
+     * Whether the document needs a paragraph in this place, even without content.
+     */
+    public function needsParagraph(Element $paragraph): bool
+    {
+        $previous = self::neighbour($paragraph, true);
+        $next = self::neighbour($paragraph, false);
+
+        // Word merges tables that touch, and a cell must end with a paragraph.
+        return (($previous === null || $previous->localName === 'tbl')
+            && ($next === null || ($previous !== null && $next->localName === 'tbl')))
+            || $this->elements('w:pPr/w:sectPr', $paragraph) !== [];
     }
 
     /**
@@ -174,5 +193,19 @@ final class WordXml
         }
 
         return $elements;
+    }
+
+    /**
+     * @return Element|null the nearest paragraph, table or the like before or after the paragraph
+     */
+    private static function neighbour(Element $paragraph, bool $isBefore): ?Element
+    {
+        $element = $paragraph;
+
+        do {
+            $element = $isBefore ? $element->previousElementSibling : $element->nextElementSibling;
+        } while ($element !== null && !in_array($element->localName, self::BLOCK_LEVEL, true));
+
+        return $element;
     }
 }

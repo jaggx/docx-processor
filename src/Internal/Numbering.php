@@ -147,9 +147,6 @@ final class Numbering
      */
     private function element(string $name, array $attributes, Element ...$children): Element
     {
-        $element = $this->xml->createElement($this->root, $name, $attributes);
-        $element->append(...$children);
-
-        return $element;
+        return $this->xml->createElement($this->root, $name, $attributes, ...$children);
     }
 }
