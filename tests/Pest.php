@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use Dom\XMLDocument;
 use Dom\XPath;
+use Jaggx\DocxProcessor\Cell;
 use Jaggx\DocxProcessor\RichText;
+use Jaggx\DocxProcessor\Table;
 use Jaggx\DocxProcessor\Template;
 
 const TABLE = '<w:tbl><w:tblPr/><w:tblGrid/><w:tr><w:tc><w:p/></w:tc></w:tr></w:tbl>';
@@ -266,4 +268,55 @@ function listFormats(string $path, string $part = 'word/numbering.xml'): array
         array_combine($lists[1], array_map(static fn (string $id): string => $formats[$id], $lists[2])),
         $xml,
     ];
+}
+
+/**
+ * @param Table|array<array<string|RichText|Cell>> $table
+ */
+function insertTable(Table|array $table, string $body = '<w:p><w:r><w:t>${a}</w:t></w:r></w:p>'): string
+{
+    return editBody($body, static fn (Template $document): Template => $document->insertTable('a', $table));
+}
+
+/**
+ * Describes the document, one line per row or paragraph, with the spans of each cell in front of its text.
+ */
+function tableOutline(string $xml): string
+{
+    $xml = (string) preg_replace_callback(
+        '~<w:tcPr>(.*?)</w:tcPr>~',
+        static fn (array $match): string => (preg_match('~<w:gridSpan w:val="(\d+)"~', $match[1], $span) === 1
+            ? "($span[1])" : '') . (preg_match('~<w:vMerge w:val="(\w+)"~', $match[1], $merge) === 1
+            ? "($merge[1])" : ''),
+        $xml,
+    );
+    $xml = str_replace('<w:p/>', '<w:p></w:p>', $xml);
+
+    return strip_tags(str_replace(['</w:p></w:tc></w:tr>', '</w:p></w:tc>', '</w:p>'], ["\n", '|', "\n"], $xml));
+}
+
+/**
+ * @return list<string> the content of each element with this name
+ */
+function contents(string $xml, string $name): array
+{
+    preg_match_all("~<w:$name>(.*?)</w:$name>~s", $xml, $matches);
+
+    return $matches[1];
+}
+
+/**
+ * @param array<string, string> $parts
+ */
+function docxWithStyles(string $styles, array $parts = []): string
+{
+    return docxWithParts([
+        'word/_rels/document.xml.rels' => str_replace(
+            'relationships/numbering',
+            'relationships/styles',
+            numberingRelationship('styles.xml'),
+        ),
+        'word/styles.xml' => '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            . $styles . '</w:styles>',
+    ] + $parts);
 }

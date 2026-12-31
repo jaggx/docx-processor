@@ -13,6 +13,7 @@ Design the document in Word, write placeholders such as `${customer}` where the 
 - **Text:** replace placeholders in the body, headers and footers.
 - **Rich text:** set different style options for each piece of a value.
 - **Lists:** put a bullet or numbered list in place of a placeholder.
+- **Tables:** put a table in place of a placeholder.
 - **Blocks:** clone, keep or remove whole parts of a document.
 
 ## Requirements
@@ -131,6 +132,74 @@ $document->insertList('notes', $list);
 
 Every numbered list starts at 1. If the list is inside a block, clone the block first and then insert the list. Otherwise the numbers continue across the copies.
 
+### Tables
+
+Put a table in place of a placeholder, with the rows in an array:
+
+```php
+$document->insertTable('prices', [
+    ['Coffee', '€ 4.50'],
+    ['Apple pie', '€ 5.00'],
+]);
+```
+
+As with lists, text next to the placeholder gets its own paragraph. The table has thin borders, equal columns and the full width of the text.
+
+Use `Table` and `Cell` for more control. Every option can be left out:
+
+```php
+use Jaggx\DocxProcessor\Align;
+use Jaggx\DocxProcessor\Cell;
+use Jaggx\DocxProcessor\Table;
+
+$table = Table::create(style: 'Invoice Table', columnWidths: [3, 1])
+    ->addRow(['Item', Cell::create('Price', align: Align::Right)], header: true)
+    ->addRow(['Coffee', Cell::create('€ 4.50', align: Align::Right)])
+    ->addRow([Cell::create('Prices include tax', columnSpan: 2, background: 'EEEEEE')]);
+
+$document->insertTable('prices', $table);
+```
+
+A cell is a string, a `RichText` or a `Cell`. The text follows the paragraph style and formatting of the placeholder.
+
+| Option of `Table::create()` | Meaning |
+| --- | --- |
+| `style` | the name of a table style in the template; if it is not there, the table gets the thin borders |
+| `columnWidths` | the proportions of the columns: `[3, 1]` makes the first three times as wide |
+| `width` | a `Length`, such as `Length::cm(12)` or `Length::percent(50)` |
+| `align` | the place of a table that does not fill the width |
+| `borders`, `padding` | `Borders` and `Padding`, for the whole table |
+
+| Option of `addRow()` | Meaning |
+| --- | --- |
+| `header` | repeats a row at the top of the table on every page, in the header look of the style |
+| `splittable` | `false` keeps the row on one page |
+
+| Option of `Cell::create()` | Meaning |
+| --- | --- |
+| `text` | an array makes a paragraph of each item |
+| `columnSpan`, `rowSpan` | the number of columns and rows; the rows below leave out the cell, as in HTML |
+| `align`, `verticalAlign` | `Align` and `VerticalAlign` |
+| `background` | six hex digits |
+| `borders`, `padding` | for this cell only |
+
+Borders and padding are set for all sides at once or for each side. A side that you leave out does not change:
+
+```php
+use Jaggx\DocxProcessor\Border;
+use Jaggx\DocxProcessor\Borders;
+use Jaggx\DocxProcessor\BorderStyle;
+use Jaggx\DocxProcessor\Length;
+use Jaggx\DocxProcessor\Padding;
+
+Table::create(
+    borders: Borders::create(top: Border::create(BorderStyle::Double, width: 1.5, color: '008000')),
+    padding: Padding::all(Length::mm(2)),
+);
+
+Table::create(borders: Borders::none());
+```
+
 ### Blocks
 
 A block is the content between two markers, each alone in its own paragraph:
@@ -192,12 +261,12 @@ Every exception implements `DocxProcessorException`, in the namespace `Jaggx\Doc
 | Exception | Thrown when |
 | --- | --- |
 | `InvalidTemplate` | the template is missing, unreadable or not a valid `.docx` file |
-| `InvalidArgument` | a colour, size or number of copies is not possible |
+| `InvalidArgument` | a colour, size, number of copies or table option is not possible |
 | `CannotSaveDocument` | the output cannot be written |
 
 ## Limitations
 
-- Lists have one level.
+- Lists have one level, and table cells cannot contain lists.
 - Both markers of a block must be in the same body, table cell, header or footer, so a block cannot repeat table rows.
 - Files saved as "Strict Open XML Document" are not supported. Save them as a normal Word document (`.docx`) first.
 

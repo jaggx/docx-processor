@@ -7,6 +7,7 @@ namespace Jaggx\DocxProcessor\Internal;
 use Closure;
 use Dom\Element;
 use Jaggx\DocxProcessor\Exception\InvalidTemplate;
+use Jaggx\DocxProcessor\Table;
 
 /**
  * An XML part of the document that can contain Placeholders: the main document, a header or a footer.
@@ -21,10 +22,13 @@ final class Part
 
     private readonly Lists $lists;
 
+    private readonly Tables $tables;
+
     private function __construct(private readonly WordXml $xml)
     {
         $this->blocks = new Blocks($xml);
         $this->lists = new Lists($xml);
+        $this->tables = new Tables($xml);
     }
 
     /**
@@ -60,6 +64,18 @@ final class Part
     {
         foreach ($this->fillableParagraphs([$name => $items]) as $paragraph => $text) {
             if ($this->lists->insert($paragraph, $text->isolate($name), $items, $numId)) {
+                $this->changed = true;
+            }
+        }
+    }
+
+    /**
+     * @param string|null $styleId the ID of the table style, or null for the default look
+     */
+    public function insertTable(string $name, Table $table, TableLayout $layout, ?string $styleId): void
+    {
+        foreach ($this->fillableParagraphs([$name => $table]) as $paragraph => $text) {
+            if ($this->tables->insert($paragraph, $text->isolate($name), $table, $layout, $styleId)) {
                 $this->changed = true;
             }
         }

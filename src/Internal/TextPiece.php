@@ -44,7 +44,7 @@ final readonly class TextPiece
         }
 
         if ($color !== null) {
-            $properties['color'] = self::hexColor($color);
+            $properties['color'] = Color::hex($color);
         }
 
         if ($size !== null) {
@@ -64,15 +64,6 @@ final readonly class TextPiece
     public static function listFrom(string|RichText $text): array
     {
         return is_string($text) ? [new self($text)] : $text->pieces;
-    }
-
-    private static function hexColor(string $color): string
-    {
-        if (preg_match('/^#?([0-9a-f]{6})$/Di', $color, $match) !== 1) {
-            throw new InvalidArgument("The colour \"$color\" is not six hex digits.");
-        }
-
-        return strtoupper($match[1]);
     }
 
     private static function halfPoints(int|float $size): string

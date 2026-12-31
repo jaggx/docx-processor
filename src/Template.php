@@ -11,6 +11,8 @@ use Jaggx\DocxProcessor\Internal\Numbering;
 use Jaggx\DocxProcessor\Internal\Package;
 use Jaggx\DocxProcessor\Internal\ParagraphText;
 use Jaggx\DocxProcessor\Internal\Part;
+use Jaggx\DocxProcessor\Internal\Styles;
+use Jaggx\DocxProcessor\Internal\TableLayout;
 use Jaggx\DocxProcessor\Internal\TextPiece;
 
 final class Template
@@ -28,6 +30,7 @@ final class Template
         private readonly Package $package,
         private readonly array $parts,
         private readonly Numbering $numbering,
+        private readonly Styles $styles,
     ) {
     }
 
@@ -43,7 +46,7 @@ final class Template
             $parts[$name] = Part::fromXml($package->read($name));
         }
 
-        return new self($package, $parts, Numbering::open($package));
+        return new self($package, $parts, Numbering::open($package), new Styles($package));
     }
 
     /**
@@ -117,6 +120,44 @@ final class Template
     public function insertNumberedList(string $name, array $items): self
     {
         return $this->insertItems($name, NumberedList::create(), $items);
+    }
+
+    /**
+     * Replaces every occurrence of the Placeholder ${name} in the body, headers and footers with a table.
+     *
+     * The paragraph is split: the text before and after the Placeholder gets its own paragraph, if there is any.
+     * The cells have the paragraph style and text formatting of the Placeholder, which their options can override.
+     * A table without cells only removes the Placeholder.
+     * A name that is not in the document is ignored, and so is the opening marker of a Block.
+     *
+     * @param Table|array<array<string|RichText|Cell>> $table a table, or only its rows
+     * @throws InvalidArgument if cells overlap, or the number of columns is above 63 or not that of the column widths
+     * @throws InvalidTemplate if the table has a style and the styles of the template are broken
+     */
+    public function insertTable(string $name, Table|array $table): self
+    {
+        if (is_array($table)) {
+            $rows = $table;
+            $table = Table::create();
+
+            foreach ($rows as $row) {
+                $table->addRow($row);
+            }
+        }
+
+        $layout = new TableLayout($table);
+
+        if ($layout->columnCount === 0) {
+            return $this->setText($name, '');
+        }
+
+        $styleId = $table->style === null ? null : $this->styles->tableStyle($table->style);
+
+        foreach ($this->parts as $part) {
+            $part->insertTable($name, $table, $layout, $styleId);
+        }
+
+        return $this;
     }
 
     /**
