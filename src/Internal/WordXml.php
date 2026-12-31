@@ -203,9 +203,28 @@ final class WordXml
     }
 
     /**
+     * Removes a paragraph without text, or only its bullet or number if the document needs a paragraph there.
+     *
+     * @return bool whether the paragraph is no longer in the document
+     */
+    public function removeEmptyParagraph(Element $paragraph): bool
+    {
+        if ($this->needsParagraph($paragraph)) {
+            // An empty list item would still show its bullet or number.
+            $this->remove('w:pPr/w:numPr', $paragraph);
+
+            return false;
+        }
+
+        $paragraph->remove();
+
+        return true;
+    }
+
+    /**
      * Whether the document needs a paragraph in this place, even without content.
      */
-    public function needsParagraph(Element $paragraph): bool
+    private function needsParagraph(Element $paragraph): bool
     {
         $previous = self::neighbour($paragraph, true);
         $next = self::neighbour($paragraph, false);

@@ -43,28 +43,11 @@ final class ImageSpace
     }
 
     /**
-     * @return list<Element> the property of a paragraph, its styles and the defaults, the nearest first
-     */
-    public function paragraphProperties(Element $paragraph, string $name): array
-    {
-        $style = $this->xml->elements('w:pPr/w:pStyle', $paragraph)[0] ?? null;
-
-        return [
-            ...$this->xml->elements('w:pPr/w:' . $name, $paragraph),
-            ...$this->styles->properties(
-                'paragraph',
-                $style === null ? '' : WordXml::attribute($style, 'val'),
-                'w:pPr/w:' . $name,
-            ),
-        ];
-    }
-
-    /**
      * @param list<string> $sides the names that an indent can have
      */
     private function indent(Element $paragraph, array $sides): int
     {
-        foreach ($this->paragraphProperties($paragraph, 'ind') as $indent) {
+        foreach ($this->styles->paragraphProperties($this->xml, $paragraph, 'ind') as $indent) {
             foreach ($sides as $side) {
                 if (WordXml::attribute($indent, $side) !== '') {
                     return (int) WordXml::attribute($indent, $side);

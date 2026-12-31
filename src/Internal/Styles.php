@@ -59,6 +59,21 @@ final class Styles
     }
 
     /**
+     * @param WordXml $xml the part that contains the paragraph
+     * @return list<Element> the property of a paragraph, its styles and the defaults, the nearest first
+     */
+    public function paragraphProperties(WordXml $xml, Element $paragraph, string $name): array
+    {
+        $path = 'w:pPr/w:' . $name;
+        $style = $xml->elements('w:pPr/w:pStyle', $paragraph)[0] ?? null;
+
+        return [
+            ...$xml->elements($path, $paragraph),
+            ...$this->properties('paragraph', $style === null ? '' : WordXml::attribute($style, 'val'), $path),
+        ];
+    }
+
+    /**
      * Finds a property in a style and in the styles and defaults that it is based on, the nearest first.
      *
      * @param 'paragraph'|'table' $type

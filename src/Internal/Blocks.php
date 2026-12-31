@@ -130,7 +130,8 @@ final class Blocks
         }
 
         foreach ([...$joints, $closing] as $joint) {
-            $this->removeUnlessNeeded($joint);
+            $this->xml->remove('*[not(self::w:pPr)]', $joint);
+            $this->xml->removeEmptyParagraph($joint);
         }
 
         $this->removeBrokenRanges($ranges);
@@ -192,21 +193,6 @@ final class Blocks
                 new ParagraphText($this->xml, $paragraph)->appendIndex($index);
             }
         }
-    }
-
-    /**
-     * Removes a marker paragraph, or only its text if the document needs a paragraph there.
-     */
-    private function removeUnlessNeeded(Element $paragraph): void
-    {
-        if (!$this->xml->needsParagraph($paragraph)) {
-            $paragraph->remove();
-
-            return;
-        }
-
-        // An empty list item would still show its bullet or number.
-        $this->xml->remove('*[not(self::w:pPr)] | w:pPr/w:numPr', $paragraph);
     }
 
     /**

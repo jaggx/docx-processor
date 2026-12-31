@@ -34,8 +34,11 @@ final class Images
     /**
      * @param Closure(Element): TextArea $textArea the space on the page at a paragraph
      */
-    public function __construct(private readonly WordXml $xml, Styles $styles, Closure $textArea)
-    {
+    public function __construct(
+        private readonly WordXml $xml,
+        private readonly Styles $styles,
+        Closure $textArea,
+    ) {
         $this->space = new ImageSpace($xml, $styles, $textArea);
     }
 
@@ -175,7 +178,7 @@ final class Images
     private function allowHighLines(Element $paragraph): void
     {
         $spacing = array_find(
-            $this->space->paragraphProperties($paragraph, 'spacing'),
+            $this->styles->paragraphProperties($this->xml, $paragraph, 'spacing'),
             static fn (Element $spacing): bool => WordXml::attribute($spacing, 'line') !== '',
         );
 

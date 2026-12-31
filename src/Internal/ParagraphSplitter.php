@@ -71,14 +71,7 @@ final class ParagraphSplitter
         }
 
         foreach ($texts as $text) {
-            if ($this->hasContent($text)) {
-                continue;
-            }
-
-            if ($this->xml->needsParagraph($text)) {
-                // An empty list item would still show its bullet or number.
-                $this->xml->remove('w:pPr/w:numPr', $text);
-            } else {
+            if (!$this->hasContent($text)) {
                 $this->mergeIntoNeighbour($text, $text === $lastText);
             }
         }
@@ -205,12 +198,17 @@ final class ParagraphSplitter
     }
 
     /**
-     * Removes a paragraph without content, and keeps its bookmarks and the like in the content next to it.
+     * Removes a paragraph without content if possible, and keeps its bookmarks and the like in the content next to it.
      */
     private function mergeIntoNeighbour(Element $paragraph, bool $intoPrevious): void
     {
-        $rest = $this->xml->elements('*[not(self::w:pPr)]', $paragraph);
         $neighbour = $intoPrevious ? $paragraph->previousElementSibling : $paragraph->nextElementSibling;
+
+        if (!$this->xml->removeEmptyParagraph($paragraph)) {
+            return;
+        }
+
+        $rest = $this->xml->elements('*[not(self::w:pPr)]', $paragraph);
 
         if ($neighbour !== null && $rest !== []) {
             $neighbour = $this->paragraphIn($neighbour, $intoPrevious);
@@ -221,8 +219,6 @@ final class ParagraphSplitter
                 $this->xml->properties($neighbour, 'pPr')->after(...$rest);
             }
         }
-
-        $paragraph->remove();
     }
 
     /**
