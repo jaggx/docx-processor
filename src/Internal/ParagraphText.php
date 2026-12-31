@@ -47,6 +47,14 @@ final class ParagraphText
     }
 
     /**
+     * @return list<string> the name of each Placeholder, in the order of the text
+     */
+    public function names(): array
+    {
+        return array_reverse(array_column($this->placeholders(), 0));
+    }
+
+    /**
      * Replaces every Placeholder that has a value. The pieces start from the formatting of the run in which it starts.
      *
      * @param array<list<TextPiece>> $values the pieces of each value, by name

@@ -41,6 +41,28 @@ final class Part
     }
 
     /**
+     * @return list<string> the name of each Placeholder, in the order of the document
+     */
+    public function placeholders(): array
+    {
+        $names = [];
+
+        foreach ($this->fillableParagraphs() as $text) {
+            array_push($names, ...$text->names());
+        }
+
+        return $names;
+    }
+
+    /**
+     * @return list<string> the name of each Block, in the order of the document
+     */
+    public function blocks(): array
+    {
+        return $this->blocks->names();
+    }
+
+    /**
      * @param array<list<TextPiece>> $values the pieces of each value, by name
      */
     public function setText(array $values): void
@@ -79,10 +101,10 @@ final class Part
     }
 
     /**
-     * @param array<mixed> $values the values by name
+     * @param array<mixed>|null $values the values by name, or null for all names
      * @return iterable<Element, ParagraphText> the text by paragraph, without the opening markers with these names
      */
-    private function fillableParagraphs(array $values): iterable
+    private function fillableParagraphs(?array $values = null): iterable
     {
         $openings = null;
 
@@ -91,7 +113,7 @@ final class Part
             [$name, $isClosing] = $text->onlyName() ?? [null, false];
 
             // Finding the Blocks reads every paragraph, so it waits until one can be an opening marker.
-            if ($name !== null && !$isClosing && isset($values[$name])) {
+            if ($name !== null && !$isClosing && ($values === null || isset($values[$name]))) {
                 $openings ??= $this->blocks->openings();
 
                 if (in_array($paragraph, $openings, true)) {

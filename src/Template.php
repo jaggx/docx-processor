@@ -54,6 +54,28 @@ final class Template
     }
 
     /**
+     * Lists the Placeholders that are in the document now, also those inside Blocks.
+     *
+     * @return list<string> each name once
+     */
+    public function placeholders(): array
+    {
+        return $this->names(static fn (Part $part): array => $part->placeholders());
+    }
+
+    /**
+     * Lists the Blocks that are in the document now, also those inside other Blocks.
+     *
+     * A marker without its other half is not a Block: an opening marker is then a Placeholder.
+     *
+     * @return list<string> each name once
+     */
+    public function blocks(): array
+    {
+        return $this->names(static fn (Part $part): array => $part->blocks());
+    }
+
+    /**
      * Replaces every occurrence of the Placeholder ${name} in the body, headers and footers.
      *
      * The value is literal text in the formatting of the Placeholder, which the pieces of a RichText can override.
@@ -209,6 +231,15 @@ final class Template
         $this->package->save($path, $files + $this->numbering->changedParts());
 
         return $this;
+    }
+
+    /**
+     * @param Closure(Part): list<string> $namesIn
+     * @return list<string> each name once
+     */
+    private function names(Closure $namesIn): array
+    {
+        return array_values(array_unique(array_merge(...array_values(array_map($namesIn, $this->parts)))));
     }
 
     /**

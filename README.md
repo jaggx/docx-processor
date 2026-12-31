@@ -254,6 +254,20 @@ Apple pie: € 5.00
 
 Blocks can be nested. The names of inner blocks are indexed too, so a block `phone` inside the first copy of `person` becomes `phone#1`.
 
+### Names in the document
+
+`placeholders()` and `blocks()` list the names that are in the document at that moment, each once:
+
+```php
+$document = Template::open('letter.docx');
+
+$document->placeholders();                               // ['customer', 'order']
+$document->setText('customer', 'Ada')->placeholders();   // ['order']
+$document->blocks();                                     // []
+```
+
+The names inside blocks are included. An unknown name is ignored by every other method, so this is also the way to check that a template has the names you expect.
+
 ### Errors
 
 Every exception implements `DocxProcessorException`, in the namespace `Jaggx\DocxProcessor\Exception`:

@@ -28,6 +28,17 @@ final class Blocks
     }
 
     /**
+     * @return list<string> the name of each complete Block, in the order of the opening markers
+     */
+    public function names(): array
+    {
+        $blocks = $this->find();
+        ksort($blocks);
+
+        return array_column($blocks, 2);
+    }
+
+    /**
      * Replaces every Block with this name, markers included, with copies of its content.
      *
      * @param int<0, max> $count
@@ -46,7 +57,8 @@ final class Blocks
 
     /**
      * @param string|null $name only the Blocks with this name, or null for all Blocks
-     * @return list<array{Element, Element}> the marker paragraphs of each complete Block, inner Blocks first
+     * @return array<int, array{Element, Element, string}> the marker paragraphs and name of each complete Block, inner
+     *     Blocks first, by the position of the opening marker
      */
     private function find(?string $name = null): array
     {
@@ -58,7 +70,7 @@ final class Blocks
         $blocks = [];
         $openings = [];
 
-        foreach ($this->xml->paragraphs() as $paragraph) {
+        foreach ($this->xml->paragraphs() as $position => $paragraph) {
             [$found, $isClosing] = new ParagraphText($this->xml, $paragraph)->onlyName() ?? [null, false];
 
             if ($found === null || ($name !== null && $found !== $name)) {
@@ -66,7 +78,7 @@ final class Blocks
             }
 
             if (!$isClosing) {
-                $openings[$found][] = $paragraph;
+                $openings[$found][$position] = $paragraph;
             } else {
                 $opening = array_find_key(
                     array_reverse($openings[$found] ?? [], true),
@@ -74,7 +86,7 @@ final class Blocks
                 );
 
                 if ($opening !== null) {
-                    $blocks[] = [$openings[$found][$opening], $paragraph];
+                    $blocks[$opening] = [$openings[$found][$opening], $paragraph, $found];
                     unset($openings[$found][$opening]);
                 }
             }
