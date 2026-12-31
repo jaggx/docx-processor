@@ -114,6 +114,17 @@ final class WordXml
     }
 
     /**
+     * @param string $condition a predicate for the elements in the runs
+     * @return list<Element> the content of the runs, outside text boxes and tracked deletions
+     */
+    public function runContent(Element $paragraph, string $condition = ''): array
+    {
+        $runs = './/w:r[not(ancestor::w:txbxContent or ancestor::w:del or ancestor::w:moveFrom)]';
+
+        return $this->elements($runs . '/*' . $condition, $paragraph);
+    }
+
+    /**
      * @return list<Element>
      */
     public function elements(string $expression, ?Element $context = null): array

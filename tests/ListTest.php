@@ -49,6 +49,14 @@ it('leaves the text of a text box next to the placeholder alone', function (): v
     expect($xml)->toContain($box);
 });
 
+it('leaves tracked deletions next to the placeholder alone', function (): void {
+    $moved = '<w:moveFrom w:id="1" w:author="A"><w:r><w:t>old </w:t></w:r></w:moveFrom>';
+    $body = '<w:p><w:r><w:t>x </w:t></w:r>' . $moved . '<w:r><w:t>${a}</w:t></w:r></w:p>';
+
+    expect(editBody($body, bullets(['1'])))
+        ->toStartWith('<w:p><w:r><w:t xml:space="preserve">x</w:t></w:r>' . $moved . '</w:p>');
+});
+
 it('gives the items and their bullets the formatting of the placeholder', function (): void {
     $body = '<w:p><w:pPr><w:rPr><w:i/></w:rPr></w:pPr><w:r><w:rPr><w:color w:val="C00000"/><w:sz w:val="30"/>'
         . '<w:rPrChange w:id="1" w:author="A"><w:rPr/></w:rPrChange></w:rPr><w:t>${a}</w:t></w:r></w:p>';

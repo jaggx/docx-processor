@@ -122,9 +122,8 @@ final class ParagraphText
     {
         $text = '';
         $textElements = [];
-        $runContent = './/w:r[not(ancestor::w:txbxContent or ancestor::w:del or ancestor::w:moveFrom)]/*';
 
-        foreach ($this->xml->elements($runContent, $paragraph) as $element) {
+        foreach ($this->xml->runContent($paragraph) as $element) {
             if ($element->namespaceURI === WordXml::WORD_NAMESPACE && $element->localName === 't') {
                 if ($element->textContent !== '') {
                     $textElements[strlen($text)] = $element;

@@ -210,8 +210,7 @@ final class Lists
      */
     private function trim(Element $paragraph, bool $atEnd): void
     {
-        $runContent = './/w:r[not(ancestor::w:txbxContent)]/*[not(' . self::INVISIBLE . ')]';
-        $content = $this->xml->elements($runContent, $paragraph);
+        $content = $this->xml->runContent($paragraph, '[not(' . self::INVISIBLE . ')]');
         $mayBreak = true;
 
         foreach ($atEnd ? array_reverse($content) : $content as $element) {
