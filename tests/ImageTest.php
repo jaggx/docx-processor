@@ -277,6 +277,14 @@ it('puts a photo upright', function (int $orientation, string $transform, array 
     [9, '', [1440, 720]],
 ]);
 
+it('puts a real photo upright', function (): void {
+    $photo = Image::fromFile(fixture('exif-orientation-examples/Landscape_6.jpg'), width: Length::inches(3));
+    $xml = imageBody($photo);
+
+    expect($xml)->toContain('<a:xfrm rot="5400000">')
+        ->and(imageSizes($xml))->toBe([[2880, 4320]]);
+});
+
 it('reads files, strings, base64 and data URIs', function (): void {
     $path = temporaryDirectory() . '/image.txt';
     file_put_contents($path, png());
