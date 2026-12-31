@@ -27,10 +27,10 @@ function temporaryDirectory(): string
 /**
  * @param array<string, string> $parts
  */
-function docxWithParts(array $parts): string
+function docxWithParts(array $parts, string $fixture = 'minimal.docx'): string
 {
     $path = temporaryDirectory() . '/template.docx';
-    copy(fixture('minimal.docx'), $path);
+    copy(fixture($fixture), $path);
     $zip = new ZipArchive();
     $zip->open($path);
 
@@ -50,6 +50,30 @@ function docxWithBody(string $body): string
     return docxWithParts([
         'word/document.xml' => (string) preg_replace('~<w:p .*</w:p>~s', addcslashes($body, '\\$'), $xml),
     ]);
+}
+
+/**
+ * @param array<string, string> $parts
+ */
+function docxWithContentType(string $partName, string $type, array $parts): string
+{
+    $override = '<Override PartName="' . $partName . '" '
+        . 'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.' . $type . '+xml"/>';
+    $types = readPart(fixture('minimal.docx'), '[Content_Types].xml');
+
+    return docxWithParts(['[Content_Types].xml' => str_replace('</Types>', $override . '</Types>', $types)] + $parts);
+}
+
+function docxWithHeader(string $xml): string
+{
+    return docxWithContentType('/word/header1.xml', 'header', ['word/header1.xml' => $xml]);
+}
+
+function numberingRelationship(string $target): string
+{
+    return '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        . '<Relationship Id="rId1" Target="' . $target . '" '
+        . 'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering"/></Relationships>';
 }
 
 function readPart(string $path, string $part = 'word/document.xml'): string

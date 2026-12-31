@@ -88,14 +88,7 @@ it('rejects broken content types', function (): void {
 })->throws(InvalidTemplate::class);
 
 it('rejects a broken header', function (): void {
-    $types = str_replace(
-        '</Types>',
-        '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument'
-            . '.wordprocessingml.header+xml"/></Types>',
-        readPart(fixture('minimal.docx'), '[Content_Types].xml'),
-    );
-
-    Template::open(docxWithParts(['[Content_Types].xml' => $types, 'word/header1.xml' => '<w:hdr']));
+    Template::open(docxWithHeader('<w:hdr'));
 })->throws(InvalidTemplate::class);
 
 it('reports an output that cannot be written', function (): void {

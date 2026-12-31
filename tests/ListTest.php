@@ -189,11 +189,8 @@ it('adds to the numbering part of the template', function (): void {
 });
 
 it('finds the numbering part through its relationship', function (string $target, string $part): void {
-    $relationship = '<Relationship Id="rId1" Target="' . $target . '" '
-        . 'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering"/>';
     $template = docxWithParts([
-        'word/_rels/document.xml.rels' => '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/'
-            . 'relationships">' . $relationship . '</Relationships>',
+        'word/_rels/document.xml.rels' => numberingRelationship($target),
         $part => '<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
             . '<w:abstractNum w:abstractNumId="7"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/></w:lvl></w:abstractNum>'
             . '<w:num w:numId="4"><w:abstractNumId w:val="7"/></w:num><w:numIdMacAtCleanup w:val="1"/></w:numbering>',
@@ -211,17 +208,8 @@ it('finds the numbering part through its relationship', function (string $target
 ]);
 
 it('replaces a numbering part that is registered but missing', function (): void {
-    $types = str_replace(
-        '</Types>',
-        '<Override PartName="/word/Numbering.xml" ContentType="application/vnd.openxmlformats-officedocument'
-            . '.wordprocessingml.numbering+xml"/></Types>',
-        readPart(fixture('minimal.docx'), '[Content_Types].xml'),
-    );
-    $template = docxWithParts([
-        '[Content_Types].xml' => $types,
-        'word/_rels/document.xml.rels' => '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/'
-            . 'relationships"><Relationship Id="rId1" Target="Numbering.xml" '
-            . 'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering"/></Relationships>',
+    $template = docxWithContentType('/word/Numbering.xml', 'numbering', [
+        'word/_rels/document.xml.rels' => numberingRelationship('Numbering.xml'),
     ]);
 
     $unchanged = save(Template::open($template), $template);
@@ -237,9 +225,7 @@ it('replaces a numbering part that is registered but missing', function (): void
 it('numbers new lists after the highest id in the template', function (): void {
     $list = '<w:num w:numId="%d"><w:abstractNumId w:val="0"/></w:num>';
     $template = docxWithParts([
-        'word/_rels/document.xml.rels' => '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/'
-            . 'relationships"><Relationship Id="rId1" Target="numbering.xml" '
-            . 'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering"/></Relationships>',
+        'word/_rels/document.xml.rels' => numberingRelationship('numbering.xml'),
         'word/numbering.xml' => '<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
             . '<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/></w:lvl></w:abstractNum>'
             . sprintf($list, 9) . sprintf($list, 4) . '<w:numIdMacAtCleanup w:val="1"/></w:numbering>',
@@ -253,15 +239,7 @@ it('numbers new lists after the highest id in the template', function (): void {
 });
 
 it('rejects a broken numbering part', function (): void {
-    $template = fixture('lists-and-tables.docx');
-    $path = temporaryDirectory() . '/broken.docx';
-    copy($template, $path);
-    $zip = new ZipArchive();
-    $zip->open($path);
-    $zip->addFromString('word/numbering.xml', '<broken');
-    $zip->close();
-
-    Template::open($path);
+    Template::open(docxWithParts(['word/numbering.xml' => '<broken'], 'lists-and-tables.docx'));
 })->throws(InvalidTemplate::class);
 
 it('inserts in headers, footers and cells', function (): void {

@@ -48,13 +48,7 @@ it('finds markers and indexes names that are split across runs', function (): vo
 it('works in headers', function (): void {
     $header = '<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
         . paragraph('${a}') . paragraph('In') . paragraph('${/a}') . '</w:hdr>';
-    $types = str_replace(
-        '</Types>',
-        '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument'
-            . '.wordprocessingml.header+xml"/></Types>',
-        readPart(fixture('minimal.docx'), '[Content_Types].xml'),
-    );
-    $path = docxWithParts(['word/header1.xml' => $header, '[Content_Types].xml' => $types]);
+    $path = docxWithHeader($header);
     $output = save(Template::open($path)->removeBlock('a'), $path);
 
     expect(readPart($output, 'word/header1.xml'))->toContain('<w:p/></w:hdr>');
