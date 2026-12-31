@@ -15,9 +15,9 @@ final readonly class Length
 
     /**
      * @internal
-     * @param int $value in twips, or in fiftieths of a percent
+     * @param int $value in twips
      */
-    private function __construct(public int $value, public bool $isPercent)
+    private function __construct(public int $value)
     {
     }
 
@@ -55,21 +55,7 @@ final readonly class Length
             throw new InvalidArgument('A length must be between 0 and ' . self::MAX_INCHES . ' inches (55.88 cm).');
         }
 
-        return new self((int) round($length * self::TWIPS_PER_INCH), false);
-    }
-
-    /**
-     * A share of the available width, for the width of a table.
-     *
-     * @throws InvalidArgument if the percentage is not between 0 and 100
-     */
-    public static function percent(int|float $percentage): self
-    {
-        if (!($percentage >= 0 && $percentage <= 100)) {
-            throw new InvalidArgument('A percentage must be between 0 and 100.');
-        }
-
-        return new self((int) round($percentage * 50), true);
+        return new self((int) round($length * self::TWIPS_PER_INCH));
     }
 
     /**

@@ -318,7 +318,6 @@ it('rejects what is not an image', function (Closure $create): void {
 it('rejects a size that is not possible', function (?Length $width, ?Length $height): void {
     Image::fromString(png(), $width, $height);
 })->with([
-    'percentage' => [Length::percent(50), null],
     'no width' => [Length::cm(0), null],
     'no height' => [Length::cm(1), Length::cm(0)],
     'other side too long' => [null, Length::inches(20)],

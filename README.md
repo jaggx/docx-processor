@@ -193,7 +193,7 @@ A cell is a string, a `RichText` or a `Cell`. The text follows the paragraph sty
 | --- | --- |
 | `style` | the name of a table style in the template; if it is not there, the table gets the thin borders |
 | `columnWidths` | the proportions of the columns: `[3, 1]` makes the first three times as wide |
-| `width` | a `Length`, such as `Length::cm(12)` or `Length::percent(50)` |
+| `width` | a `Length` or a `Percentage`, such as `Length::cm(12)` or `Percentage::create(50)` |
 | `align` | the place of a table that does not fill the width |
 | `borders`, `padding` | `Borders` and `Padding`, for the whole table |
 

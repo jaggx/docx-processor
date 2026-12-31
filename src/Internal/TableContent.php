@@ -11,6 +11,7 @@ use Jaggx\DocxProcessor\Borders;
 use Jaggx\DocxProcessor\BorderStyle;
 use Jaggx\DocxProcessor\Length;
 use Jaggx\DocxProcessor\Padding;
+use Jaggx\DocxProcessor\Percentage;
 use Jaggx\DocxProcessor\Table;
 use Jaggx\DocxProcessor\VerticalAlign;
 
@@ -27,6 +28,8 @@ final class TableContent implements BlockContent
 
     private readonly Runs $runs;
 
+    private readonly bool $hasRelativeWidth;
+
     /**
      * @param TableLayout $layout the layout of $table
      * @param string|null $styleId the ID of the table style, or null for the default look
@@ -38,6 +41,7 @@ final class TableContent implements BlockContent
         private readonly ?string $styleId,
     ) {
         $this->runs = new Runs($xml);
+        $this->hasRelativeWidth = $table->width instanceof Percentage;
     }
 
     public function create(Element $paragraph, Element $place): array
@@ -75,7 +79,7 @@ final class TableContent implements BlockContent
             $properties->append($this->xml->createElement('tblStyle', ['val' => $this->styleId]));
         }
 
-        $properties->append($this->createWidth('tblW', $this->table->width->value, $this->table->width->isPercent));
+        $properties->append($this->createWidth('tblW', $this->table->width->value, $this->hasRelativeWidth));
 
         if ($this->table->align !== null) {
             $properties->append($this->createAlignment($this->table->align));
@@ -106,7 +110,7 @@ final class TableContent implements BlockContent
     private function createGrid(): Element
     {
         $grid = $this->xml->createElement('tblGrid');
-        $total = $this->table->width->isPercent ? self::NOMINAL_WIDTH : $this->table->width->value;
+        $total = $this->hasRelativeWidth ? self::NOMINAL_WIDTH : $this->table->width->value;
 
         for ($column = 0; $column < $this->layout->columnCount; $column++) {
             $width = (string) $this->layout->width($column, 1, $total);
@@ -149,12 +153,12 @@ final class TableContent implements BlockContent
     private function createCellProperties(TableSlot $slot): Element
     {
         $cell = $slot->cell;
-        $total = $this->table->width->isPercent ? self::FULL_WIDTH : $this->table->width->value;
+        $total = $this->hasRelativeWidth ? self::FULL_WIDTH : $this->table->width->value;
         $width = $this->layout->width($slot->column, $cell->columnSpan, $total);
         $properties = $this->xml->createElement(
             'tcPr',
             [],
-            $this->createWidth('tcW', $width, $this->table->width->isPercent),
+            $this->createWidth('tcW', $width, $this->hasRelativeWidth),
         );
 
         if ($cell->columnSpan > 1) {

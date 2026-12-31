@@ -61,10 +61,6 @@ final readonly class Image
     ): self {
         $file = ImageFile::fromString($content);
 
-        if ($width?->isPercent === true || $height?->isPercent === true) {
-            throw new InvalidArgument('The size of an image cannot be a percentage.');
-        }
-
         [$pixelWidth, $pixelHeight] = $file->uprightSize();
         $scaledWidth = $width ?? $height?->times($pixelWidth / $pixelHeight);
         $scaledHeight = $height ?? $width?->times($pixelHeight / $pixelWidth);

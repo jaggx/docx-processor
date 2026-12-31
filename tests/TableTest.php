@@ -10,6 +10,7 @@ use Jaggx\DocxProcessor\Cell;
 use Jaggx\DocxProcessor\Exception\InvalidArgument;
 use Jaggx\DocxProcessor\Length;
 use Jaggx\DocxProcessor\Padding;
+use Jaggx\DocxProcessor\Percentage;
 use Jaggx\DocxProcessor\RichText;
 use Jaggx\DocxProcessor\Table;
 use Jaggx\DocxProcessor\Template;
@@ -111,7 +112,7 @@ it('divides the width by the proportions of the columns', function (): void {
 });
 
 it('accepts a width in percent', function (): void {
-    $xml = insertTable(Table::create(width: Length::percent(50))->addRow(['1', '2', '3']));
+    $xml = insertTable(Table::create(width: Percentage::create(50))->addRow(['1', '2', '3']));
 
     expect($xml)->toContain('<w:tblW w:w="2500" w:type="pct"/>', '<w:tcW w:w="1667" w:type="pct"/>');
 });
@@ -281,11 +282,11 @@ it('rejects what is not possible', function (Closure $create): void {
     'column span' => [fn () => Cell::create(columnSpan: 0)],
     'row span' => [fn () => Cell::create(rowSpan: -1)],
     'background' => [fn () => Cell::create(background: 'red')],
-    'percent padding' => [fn () => Padding::all(Length::percent(5))],
     'negative length' => [fn () => Length::cm(-1)],
     'length above the limit' => [fn () => Length::inches(22.1)],
     'length that is not a number' => [fn () => Length::cm(NAN)],
-    'percentage' => [fn () => Length::percent(101)],
+    'percentage above 100' => [fn () => Percentage::create(101)],
+    'percentage that is not a number' => [fn () => Percentage::create(NAN)],
     'border width' => [fn () => Border::create(width: 13)],
     'border width in between' => [fn () => Border::create(width: 0.3)],
     'border colour' => [fn () => Border::create(color: 'red')],

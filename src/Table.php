@@ -22,7 +22,7 @@ final class Table
     private function __construct(
         public readonly ?string $style,
         public readonly array $columnWidths,
-        public readonly Length $width,
+        public readonly Length|Percentage $width,
         public readonly ?Align $align,
         public readonly ?Borders $borders,
         public readonly ?Padding $padding,
@@ -34,7 +34,7 @@ final class Table
      *
      * @param string|null $style the name or ID of a table style in the template
      * @param array<int|float> $columnWidths the proportions of the columns, such as [3, 1]; equal if left out
-     * @param Length|null $width the available width if left out
+     * @param Length|Percentage|null $width the available width if left out
      * @param Align|null $align the place of a table that does not fill the width
      * @param Padding|null $padding the padding of every cell
      * @throws InvalidArgument if a width or the alignment is not possible
@@ -42,7 +42,7 @@ final class Table
     public static function create(
         ?string $style = null,
         array $columnWidths = [],
-        ?Length $width = null,
+        Length|Percentage|null $width = null,
         ?Align $align = null,
         ?Borders $borders = null,
         ?Padding $padding = null,
@@ -54,7 +54,7 @@ final class Table
             }
         }
 
-        $width ??= Length::percent(100);
+        $width ??= Percentage::create(100);
 
         if ($width->value === 0) {
             throw new InvalidArgument('The width of a table must be above 0.');
