@@ -8,43 +8,31 @@ use Closure;
 use Dom\Element;
 
 /**
- * Puts lists in the place of Placeholders.
- *
  * @internal
  */
-final class Lists
+final class ListContent implements BlockContent
 {
-    private readonly ParagraphSplitter $splitter;
-
     private readonly Runs $runs;
 
-    public function __construct(private readonly WordXml $xml)
-    {
-        $this->splitter = new ParagraphSplitter($xml);
+    /**
+     * @param non-empty-list<list<TextPiece>> $items
+     * @param Closure(): int $numId gives the numId for each list
+     */
+    public function __construct(
+        private readonly WordXml $xml,
+        private readonly array $items,
+        private readonly Closure $numId,
+    ) {
         $this->runs = new Runs($xml);
     }
 
-    /**
-     * Splits the paragraph at each of the runs and puts a list in the place of the run.
-     *
-     * @param list<Element> $places runs in the paragraph without content, in the order of the document
-     * @param non-empty-list<list<TextPiece>> $items
-     * @param Closure(): int $numId gives the numId for each list
-     * @return bool whether there was a list to insert
-     */
-    public function insert(Element $paragraph, array $places, array $items, Closure $numId): bool
+    public function create(Element $paragraph, Element $place): array
     {
-        return $this->splitter->insert(
-            $paragraph,
-            $places,
-            function (Element $place, Element $paragraph) use ($items, $numId): array {
-                $id = $numId();
+        $id = ($this->numId)();
 
-                return array_map(
-                    fn (array $pieces): Element => $this->createItem($paragraph, $place, $pieces, $id),
-                    $items,
-                );
-            },
+        return array_map(
+            fn (array $pieces): Element => $this->createItem($paragraph, $place, $pieces, $id),
+            $this->items,
         );
     }
 

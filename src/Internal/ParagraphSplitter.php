@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Jaggx\DocxProcessor\Internal;
 
-use Closure;
 use Dom\Element;
 
 /**
@@ -28,11 +27,9 @@ final class ParagraphSplitter
      * Splits the paragraph at each of the runs and puts new content in the place of the run.
      *
      * @param list<Element> $places runs in the paragraph without content, in the order of the document
-     * @param Closure(Element, Element): non-empty-list<Element> $create gives the paragraphs or tables for a run and
-     *     its paragraph
      * @return bool whether there was a run to replace
      */
-    public function insert(Element $paragraph, array $places, Closure $create): bool
+    public function insert(Element $paragraph, array $places, BlockContent $content): bool
     {
         if ($places === []) {
             return false;
@@ -51,7 +48,7 @@ final class ParagraphSplitter
         $inserted = [];
 
         foreach ($places as $place) {
-            [$new, $after] = $this->replacePlace($place, $texts[count($texts) - 1], $create);
+            [$new, $after] = $this->replacePlace($place, $texts[count($texts) - 1], $content);
             array_push($inserted, ...$new);
             $texts[] = $after;
         }
@@ -92,13 +89,12 @@ final class ParagraphSplitter
     /**
      * Splits the paragraph at the run and puts the new content in between.
      *
-     * @param Closure(Element, Element): non-empty-list<Element> $create
      * @return array{non-empty-list<Element>, Element} the new content, and the paragraph with the text after it
      */
-    private function replacePlace(Element $place, Element $paragraph, Closure $create): array
+    private function replacePlace(Element $place, Element $paragraph, BlockContent $content): array
     {
         $after = $this->splitAt($place, $paragraph);
-        $new = $create($place, $paragraph);
+        $new = $content->create($paragraph, $place);
         $this->removeWithEmptyParents($place, $paragraph);
         $this->trim($paragraph, true);
         $this->trim($after, false);

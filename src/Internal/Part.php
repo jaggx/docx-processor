@@ -7,7 +7,6 @@ namespace Jaggx\DocxProcessor\Internal;
 use Closure;
 use Dom\Element;
 use Jaggx\DocxProcessor\Exception\InvalidTemplate;
-use Jaggx\DocxProcessor\Table;
 
 /**
  * An XML part of the document that can contain Placeholders: the main document, a header or a footer.
@@ -20,15 +19,12 @@ final class Part
 
     private readonly Blocks $blocks;
 
-    private readonly Lists $lists;
-
-    private readonly Tables $tables;
+    private readonly ParagraphSplitter $splitter;
 
     private function __construct(private readonly WordXml $xml)
     {
         $this->blocks = new Blocks($xml);
-        $this->lists = new Lists($xml);
-        $this->tables = new Tables($xml);
+        $this->splitter = new ParagraphSplitter($xml);
     }
 
     /**
@@ -57,25 +53,16 @@ final class Part
     }
 
     /**
-     * @param non-empty-list<list<TextPiece>> $items
-     * @param Closure(): int $numId gives the numId for each list that is inserted
+     * Replaces every Placeholder with this name with content that cannot be inside a paragraph.
+     *
+     * @param Closure(WordXml): BlockContent $createContent
      */
-    public function insertList(string $name, array $items, Closure $numId): void
+    public function insert(string $name, Closure $createContent): void
     {
-        foreach ($this->fillableParagraphs([$name => $items]) as $paragraph => $text) {
-            if ($this->lists->insert($paragraph, $text->isolate($name), $items, $numId)) {
-                $this->changed = true;
-            }
-        }
-    }
+        $content = $createContent($this->xml);
 
-    /**
-     * @param string|null $styleId the ID of the table style, or null for the default look
-     */
-    public function insertTable(string $name, Table $table, TableLayout $layout, ?string $styleId): void
-    {
-        foreach ($this->fillableParagraphs([$name => $table]) as $paragraph => $text) {
-            if ($this->tables->insert($paragraph, $text->isolate($name), $table, $layout, $styleId)) {
+        foreach ($this->fillableParagraphs([$name => $content]) as $paragraph => $text) {
+            if ($this->splitter->insert($paragraph, $text->isolate($name), $content)) {
                 $this->changed = true;
             }
         }

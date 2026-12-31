@@ -4,16 +4,21 @@ declare(strict_types=1);
 
 namespace Jaggx\DocxProcessor;
 
+use Closure;
 use Jaggx\DocxProcessor\Exception\CannotSaveDocument;
 use Jaggx\DocxProcessor\Exception\InvalidArgument;
 use Jaggx\DocxProcessor\Exception\InvalidTemplate;
+use Jaggx\DocxProcessor\Internal\BlockContent;
+use Jaggx\DocxProcessor\Internal\ListContent;
 use Jaggx\DocxProcessor\Internal\Numbering;
 use Jaggx\DocxProcessor\Internal\Package;
 use Jaggx\DocxProcessor\Internal\ParagraphText;
 use Jaggx\DocxProcessor\Internal\Part;
 use Jaggx\DocxProcessor\Internal\Styles;
+use Jaggx\DocxProcessor\Internal\TableContent;
 use Jaggx\DocxProcessor\Internal\TableLayout;
 use Jaggx\DocxProcessor\Internal\TextPiece;
+use Jaggx\DocxProcessor\Internal\WordXml;
 
 final class Template
 {
@@ -89,17 +94,15 @@ final class Template
      */
     public function insertList(string $name, BulletList|NumberedList $list): self
     {
-        if ($list->items === []) {
+        $items = $list->items;
+
+        if ($items === []) {
             return $this->setText($name, '');
         }
 
         $numId = $list instanceof BulletList ? $this->numbering->bulletList(...) : $this->numbering->numberedList(...);
 
-        foreach ($this->parts as $part) {
-            $part->insertList($name, $list->items, $numId);
-        }
-
-        return $this;
+        return $this->insert($name, static fn (WordXml $xml): ListContent => new ListContent($xml, $items, $numId));
     }
 
     /**
@@ -153,11 +156,10 @@ final class Template
 
         $styleId = $table->style === null ? null : $this->styles->tableStyle($table->style);
 
-        foreach ($this->parts as $part) {
-            $part->insertTable($name, $table, $layout, $styleId);
-        }
-
-        return $this;
+        return $this->insert(
+            $name,
+            static fn (WordXml $xml): TableContent => new TableContent($xml, $table, $layout, $styleId),
+        );
     }
 
     /**
@@ -222,6 +224,18 @@ final class Template
         }
 
         return $this->insertList($name, $list);
+    }
+
+    /**
+     * @param Closure(WordXml): BlockContent $createContent
+     */
+    private function insert(string $name, Closure $createContent): self
+    {
+        foreach ($this->parts as $part) {
+            $part->insert($name, $createContent);
+        }
+
+        return $this;
     }
 
     private static function isName(string $name): bool
