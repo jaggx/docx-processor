@@ -7,6 +7,7 @@ namespace Jaggx\DocxProcessor\Internal;
 use Dom\Element;
 use Dom\XMLDocument;
 use Jaggx\DocxProcessor\Exception\InvalidTemplate;
+use LogicException;
 
 /**
  * A flat XML file that connects the parts of a package: the content types, or the relationships of a part.
@@ -56,13 +57,9 @@ final readonly class PackageXml
     /**
      * @param array<string, string> $attributes
      */
-    public function append(string $name, array $attributes): void
+    public function append(string $name, array $attributes): Element
     {
-        $root = $this->document->documentElement;
-
-        if ($root === null) {
-            return;
-        }
+        $root = $this->document->documentElement ?? throw new LogicException('A parsed document has a root element.');
 
         $prefix = $root->prefix === null ? '' : $root->prefix . ':';
         $element = $this->document->createElementNS($root->namespaceURI, $prefix . $name);
@@ -72,5 +69,7 @@ final readonly class PackageXml
         }
 
         $root->append($element);
+
+        return $element;
     }
 }
