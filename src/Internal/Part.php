@@ -88,10 +88,10 @@ final class Part
 
         foreach ($this->xml->paragraphs() as $paragraph) {
             $text = new ParagraphText($this->xml, $paragraph);
-            $name = $text->onlyName();
+            [$name, $isClosing] = $text->onlyName() ?? [null, false];
 
             // Finding the Blocks reads every paragraph, so it waits until one can be an opening marker.
-            if ($name !== null && isset($values[$name])) {
+            if ($name !== null && !$isClosing && isset($values[$name])) {
                 $openings ??= $this->blocks->openings();
 
                 if (in_array($paragraph, $openings, true)) {

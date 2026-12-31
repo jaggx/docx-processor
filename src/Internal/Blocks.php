@@ -59,24 +59,23 @@ final class Blocks
         $openings = [];
 
         foreach ($this->xml->paragraphs() as $paragraph) {
-            $marker = new ParagraphText($this->xml, $paragraph)->onlyName();
+            [$found, $isClosing] = new ParagraphText($this->xml, $paragraph)->onlyName() ?? [null, false];
 
-            if ($marker === null || ($name !== null && ltrim($marker, '/') !== $name)) {
+            if ($found === null || ($name !== null && $found !== $name)) {
                 continue;
             }
 
-            if ($marker[0] !== '/') {
-                $openings[$marker][] = $paragraph;
+            if (!$isClosing) {
+                $openings[$found][] = $paragraph;
             } else {
-                $marker = substr($marker, 1);
                 $opening = array_find_key(
-                    array_reverse($openings[$marker] ?? [], true),
+                    array_reverse($openings[$found] ?? [], true),
                     static fn (Element $opening): bool => $opening->parentNode === $paragraph->parentNode,
                 );
 
                 if ($opening !== null) {
-                    $blocks[] = [$openings[$marker][$opening], $paragraph];
-                    unset($openings[$marker][$opening]);
+                    $blocks[] = [$openings[$found][$opening], $paragraph];
+                    unset($openings[$found][$opening]);
                 }
             }
         }

@@ -77,6 +77,12 @@ it('leaves anything that is not a complete block alone', function (string $body)
         . str_replace('<w:p/>', paragraph('${/a}'), TABLE) . paragraph('End'),
 ]);
 
+it('ignores what cannot be a name', function (string $name): void {
+    $body = paragraph('${a}') . paragraph('In') . paragraph('${/a}');
+
+    expect(editBody($body, static fn (Template $document) => $document->removeBlock($name)))->toBe($body);
+})->with(['', '/a', '${a}', 'a ']);
+
 it('rejects a negative count', function (): void {
     expect(static fn () => Template::open(fixture('blocks.docx'))->cloneBlock('person', -1))
         ->toThrow(DocxProcessorException::class);

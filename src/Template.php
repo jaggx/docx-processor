@@ -12,7 +12,6 @@ use Jaggx\DocxProcessor\Internal\BlockContent;
 use Jaggx\DocxProcessor\Internal\ListContent;
 use Jaggx\DocxProcessor\Internal\Numbering;
 use Jaggx\DocxProcessor\Internal\Package;
-use Jaggx\DocxProcessor\Internal\ParagraphText;
 use Jaggx\DocxProcessor\Internal\Part;
 use Jaggx\DocxProcessor\Internal\Styles;
 use Jaggx\DocxProcessor\Internal\TableContent;
@@ -177,10 +176,8 @@ final class Template
             throw new InvalidArgument("A Block cannot be cloned $count times.");
         }
 
-        if (self::isName($name)) {
-            foreach ($this->parts as $part) {
-                $part->cloneBlock($name, $count, $indexed);
-            }
+        foreach ($this->parts as $part) {
+            $part->cloneBlock($name, $count, $indexed);
         }
 
         return $this;
@@ -236,10 +233,5 @@ final class Template
         }
 
         return $this;
-    }
-
-    private static function isName(string $name): bool
-    {
-        return preg_match('/^' . ParagraphText::NAME_PATTERN . '$/Du', $name) === 1;
     }
 }

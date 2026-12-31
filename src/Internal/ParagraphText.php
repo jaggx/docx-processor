@@ -16,7 +16,7 @@ use Dom\Element;
 final class ParagraphText
 {
     /** A name with an optional Clone index, for use in a regex with the u flag. */
-    public const string NAME_PATTERN = '[\p{L}\p{N}_.-]+(?:#\p{N}+)*';
+    private const string NAME_PATTERN = '[\p{L}\p{N}_.-]+(?:#\p{N}+)*';
 
     /** Run content that takes no space, so a Placeholder can continue after it. */
     private const array INVISIBLE = ['rPr', 'delText', 'lastRenderedPageBreak'];
@@ -37,13 +37,13 @@ final class ParagraphText
     /**
      * The name in a paragraph with a single Placeholder or Block marker and no other text, apart from spaces around it.
      *
-     * @return non-empty-string|null the name, which starts with a slash in a closing marker
+     * @return array{string, bool}|null the name, and whether it is in a closing marker
      */
-    public function onlyName(): ?string
+    public function onlyName(): ?array
     {
-        $isMatch = preg_match('~^ *\$\{(/?' . self::NAME_PATTERN . ')\} *$~Du', $this->text, $match) === 1;
+        $isMatch = preg_match('~^ *\$\{(/?)(' . self::NAME_PATTERN . ')\} *$~Du', $this->text, $match) === 1;
 
-        return $isMatch ? $match[1] : null;
+        return $isMatch ? [$match[2], $match[1] !== ''] : null;
     }
 
     /**
