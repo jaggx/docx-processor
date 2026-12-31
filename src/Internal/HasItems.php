@@ -31,7 +31,7 @@ trait HasItems
      */
     public function addItem(string|RichText $text): self
     {
-        $this->items[] = is_string($text) ? [new TextPiece($text)] : $text->pieces;
+        $this->items[] = TextPiece::listFrom($text);
 
         return $this;
     }

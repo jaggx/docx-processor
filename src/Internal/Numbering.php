@@ -112,7 +112,7 @@ final class Numbering
         // A numId of 0 means that a paragraph is not in a list.
         $id = 1 + ($this->lastList === null
             ? max(0, $this->highestId('num', 'numId'))
-            : (int) $this->lastList->getAttributeNS(WordXml::WORD_NAMESPACE, 'numId'));
+            : (int) WordXml::attribute($this->lastList, 'numId'));
         $list = $this->element(
             'num',
             ['numId' => (string) $id],
@@ -135,8 +135,7 @@ final class Numbering
     private function highestId(string $name, string $attribute): int
     {
         $ids = array_map(
-            static fn (Element $element): int
-                => (int) $element->getAttributeNS(WordXml::WORD_NAMESPACE, $attribute),
+            static fn (Element $element): int => (int) WordXml::attribute($element, $attribute),
             $this->xml->elements('w:' . $name, $this->root),
         );
 

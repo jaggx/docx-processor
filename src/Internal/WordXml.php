@@ -86,6 +86,28 @@ final class WordXml
         return $element;
     }
 
+    public static function attribute(Element $element, string $name): string
+    {
+        return (string) $element->getAttributeNS(self::WORD_NAMESPACE, $name);
+    }
+
+    /**
+     * Finds the element with the properties of a paragraph or run, or creates it.
+     *
+     * @param 'pPr'|'rPr' $name
+     */
+    public function properties(Element $parent, string $name): Element
+    {
+        $properties = $this->elements('w:' . $name, $parent)[0] ?? null;
+
+        if ($properties === null) {
+            $properties = $this->createElement($parent, $name);
+            $parent->prepend($properties);
+        }
+
+        return $properties;
+    }
+
     /**
      * Inserts a child at the place that the schema requires.
      *
@@ -135,6 +157,20 @@ final class WordXml
             if ($node instanceof Element) {
                 $elements[] = $node;
             }
+        }
+
+        return $elements;
+    }
+
+    /**
+     * @return list<Element> the elements, which are no longer in the document
+     */
+    public function remove(string $expression, ?Element $context = null): array
+    {
+        $elements = $this->elements($expression, $context);
+
+        foreach ($elements as $element) {
+            $element->remove();
         }
 
         return $elements;

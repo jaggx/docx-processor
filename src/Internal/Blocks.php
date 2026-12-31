@@ -166,9 +166,7 @@ final class Blocks
             }
 
             // Last, because it can remove the node itself.
-            foreach ($this->xml->elements("descendant-or-self::*[$once]", $node) as $element) {
-                $element->remove();
-            }
+            $this->xml->remove("descendant-or-self::*[$once]", $node);
         }
 
         return $drawingId;
@@ -221,9 +219,7 @@ final class Blocks
         }
 
         // An empty list item would still show its bullet or number.
-        foreach ($this->xml->elements('*[not(self::w:pPr)] | w:pPr/w:numPr', $paragraph) as $element) {
-            $element->remove();
-        }
+        $this->xml->remove('*[not(self::w:pPr)] | w:pPr/w:numPr', $paragraph);
     }
 
     /**
@@ -239,7 +235,7 @@ final class Blocks
 
             foreach ($nodes as $node) {
                 foreach ($node instanceof Element ? $this->xml->elements($expression, $node) : [] as $element) {
-                    $ranges[$kind][self::id($element)] = true;
+                    $ranges[$kind][WordXml::attribute($element, 'id')] = true;
                 }
             }
         }
@@ -258,8 +254,8 @@ final class Blocks
             $halves = [];
 
             foreach ($this->xml->elements("//w:{$kind}Start | //w:{$kind}End") as $element) {
-                if (isset($ids[self::id($element)])) {
-                    $halves[self::id($element)][] = $element;
+                if (isset($ids[WordXml::attribute($element, 'id')])) {
+                    $halves[WordXml::attribute($element, 'id')][] = $element;
                 }
             }
 
@@ -269,10 +265,5 @@ final class Blocks
                 }
             }
         }
-    }
-
-    private static function id(Element $element): string
-    {
-        return (string) $element->getAttributeNS(WordXml::WORD_NAMESPACE, 'id');
     }
 }

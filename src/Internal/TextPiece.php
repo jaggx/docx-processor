@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Jaggx\DocxProcessor\Internal;
 
 use Jaggx\DocxProcessor\Exception\InvalidArgument;
+use Jaggx\DocxProcessor\RichText;
 
 /**
  * Text that is safe for XML, with the run properties that differ from those of the Placeholder.
@@ -55,6 +56,14 @@ final readonly class TextPiece
         }
 
         $this->properties = $properties;
+    }
+
+    /**
+     * @return list<self>
+     */
+    public static function listFrom(string|RichText $text): array
+    {
+        return is_string($text) ? [new self($text)] : $text->pieces;
     }
 
     private static function hexColor(string $color): string

@@ -47,10 +47,13 @@ final class Lists
         }
 
         // Tracked changes of the paragraph itself cannot be split.
-        $this->take($paragraph, 'w:pPr/w:pPrChange');
-        $this->take($paragraph, 'w:pPr/w:rPr/*[self::w:ins or self::w:del or self::w:moveFrom or self::w:moveTo]');
-        $pageBreak = $this->take($paragraph, 'w:pPr/w:pageBreakBefore');
-        $sectionBreak = $this->take($paragraph, 'w:pPr/w:sectPr');
+        $this->xml->remove('w:pPr/w:pPrChange', $paragraph);
+        $this->xml->remove(
+            'w:pPr/w:rPr/*[self::w:ins or self::w:del or self::w:moveFrom or self::w:moveTo]',
+            $paragraph,
+        );
+        $pageBreak = $this->xml->remove('w:pPr/w:pageBreakBefore', $paragraph);
+        $sectionBreak = $this->xml->remove('w:pPr/w:sectPr', $paragraph);
 
         $texts = [$paragraph];
         $all = [$paragraph];
@@ -80,28 +83,14 @@ final class Lists
         }
 
         foreach ($pageBreak as $element) {
-            $this->xml->insertInOrder($this->properties($all[0]), $element, self::BEFORE_PAGE_BREAK);
+            $this->xml->insertInOrder($this->xml->properties($all[0], 'pPr'), $element, self::BEFORE_PAGE_BREAK);
         }
 
         foreach ($sectionBreak as $element) {
-            $this->properties($all[count($all) - 1])->append($element);
+            $this->xml->properties($all[count($all) - 1], 'pPr')->append($element);
         }
 
         return true;
-    }
-
-    /**
-     * @return list<Element> the elements, which are no longer in the document
-     */
-    private function take(Element $context, string $expression): array
-    {
-        $elements = $this->xml->elements($expression, $context);
-
-        foreach ($elements as $element) {
-            $element->remove();
-        }
-
-        return $elements;
     }
 
     /**
@@ -148,7 +137,7 @@ final class Lists
             }
 
             // The ID of a content control may occur only once.
-            $this->take($copy, 'self::w:sdtPr/w:id');
+            $this->xml->remove('self::w:sdtPr/w:id', $copy);
             $copies[] = $copy;
         }
 
@@ -167,14 +156,14 @@ final class Lists
     {
         $item = $this->xml->createElement($paragraph, 'p');
         $item->append(...$this->copyProperties($paragraph));
-        $this->take($item, 'w:pPr/*[self::w:numPr or self::w:ind or self::w:rPr]');
+        $this->xml->remove('w:pPr/*[self::w:numPr or self::w:ind or self::w:rPr]', $item);
 
         $numbering = $this->xml->createElement($paragraph, 'numPr');
         $numbering->append(
             $this->xml->createElement($paragraph, 'ilvl', ['val' => '0']),
             $this->xml->createElement($paragraph, 'numId', ['val' => (string) $numId]),
         );
-        $properties = $this->properties($item);
+        $properties = $this->xml->properties($item, 'pPr');
         $this->xml->insertInOrder($properties, $numbering, self::BEFORE_NUMBERING);
 
         // The bullet or number has the formatting of the paragraph mark.
@@ -182,7 +171,7 @@ final class Lists
             $properties->append($format->cloneNode(true));
         }
 
-        $this->take($item, 'w:pPr/w:rPr/w:rPrChange');
+        $this->xml->remove('w:pPr/w:rPr/w:rPrChange', $item);
 
         foreach ($pieces as $piece) {
             if ($piece->text !== '') {
@@ -248,21 +237,9 @@ final class Lists
         if ($intoPrevious) {
             $paragraph->previousElementSibling?->append(...$rest);
         } elseif ($paragraph->nextElementSibling !== null) {
-            $this->properties($paragraph->nextElementSibling)->after(...$rest);
+            $this->xml->properties($paragraph->nextElementSibling, 'pPr')->after(...$rest);
         }
 
         $paragraph->remove();
-    }
-
-    private function properties(Element $paragraph): Element
-    {
-        $properties = $this->xml->elements('w:pPr', $paragraph)[0] ?? null;
-
-        if ($properties === null) {
-            $properties = $this->xml->createElement($paragraph, 'pPr');
-            $paragraph->prepend($properties);
-        }
-
-        return $properties;
     }
 }

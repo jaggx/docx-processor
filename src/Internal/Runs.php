@@ -58,33 +58,6 @@ final class Runs
     }
 
     /**
-     * @param array<string, string|null> $values the w:val of each property, or null for none, by element name
-     */
-    private function setProperties(Element $run, array $values): void
-    {
-        if ($values === []) {
-            return;
-        }
-
-        $properties = $this->xml->elements('w:rPr', $run)[0] ?? null;
-
-        if ($properties === null) {
-            $properties = $this->xml->createElement($run, 'rPr');
-            $run->prepend($properties);
-        }
-
-        foreach ($values as $name => $value) {
-            foreach ($this->xml->elements('w:' . $name, $properties) as $existing) {
-                $existing->remove();
-            }
-
-            $new = $this->xml->createElement($run, $name, $value === null ? [] : ['val' => $value]);
-            $earlier = array_slice(self::PROPERTY_ORDER, 0, (int) array_search($name, self::PROPERTY_ORDER, true));
-            $this->xml->insertInOrder($properties, $new, $earlier);
-        }
-    }
-
-    /**
      * Puts the text in place of the content of a w:t, with elements for the line breaks and tabs in $value.
      */
     public function insert(Element $element, string $before, string $value, string $after): void
@@ -139,5 +112,24 @@ final class Runs
     public function hasContent(Element $run): bool
     {
         return $this->xml->elements('*[not(self::w:rPr)]', $run) !== [];
+    }
+
+    /**
+     * @param array<string, string|null> $values the w:val of each property, or null for none, by element name
+     */
+    private function setProperties(Element $run, array $values): void
+    {
+        if ($values === []) {
+            return;
+        }
+
+        $properties = $this->xml->properties($run, 'rPr');
+
+        foreach ($values as $name => $value) {
+            $this->xml->remove('w:' . $name, $properties);
+            $new = $this->xml->createElement($run, $name, $value === null ? [] : ['val' => $value]);
+            $earlier = array_slice(self::PROPERTY_ORDER, 0, (int) array_search($name, self::PROPERTY_ORDER, true));
+            $this->xml->insertInOrder($properties, $new, $earlier);
+        }
     }
 }

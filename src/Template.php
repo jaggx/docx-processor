@@ -67,10 +67,7 @@ final class Template
      */
     public function setMultipleText(array $values): self
     {
-        $pieces = array_map(
-            static fn (string|RichText $value): array => is_string($value) ? [new TextPiece($value)] : $value->pieces,
-            $values,
-        );
+        $pieces = array_map(TextPiece::listFrom(...), $values);
 
         foreach ($this->parts as $part) {
             $part->setText($pieces);
@@ -109,13 +106,7 @@ final class Template
      */
     public function insertBulletList(string $name, array $items): self
     {
-        $list = BulletList::create();
-
-        foreach ($items as $item) {
-            $list->addItem($item);
-        }
-
-        return $this->insertList($name, $list);
+        return $this->insertItems($name, BulletList::create(), $items);
     }
 
     /**
@@ -125,13 +116,7 @@ final class Template
      */
     public function insertNumberedList(string $name, array $items): self
     {
-        $list = NumberedList::create();
-
-        foreach ($items as $item) {
-            $list->addItem($item);
-        }
-
-        return $this->insertList($name, $list);
+        return $this->insertItems($name, NumberedList::create(), $items);
     }
 
     /**
@@ -184,6 +169,18 @@ final class Template
         $this->package->save($path, $files + $this->numbering->changedParts());
 
         return $this;
+    }
+
+    /**
+     * @param array<string|RichText> $items
+     */
+    private function insertItems(string $name, BulletList|NumberedList $list, array $items): self
+    {
+        foreach ($items as $item) {
+            $list->addItem($item);
+        }
+
+        return $this->insertList($name, $list);
     }
 
     private static function isName(string $name): bool
