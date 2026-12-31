@@ -56,41 +56,54 @@ final class Lists
         $sectionBreak = $this->xml->remove('w:pPr/w:sectPr', $paragraph);
 
         $texts = [$paragraph];
-        $all = [$paragraph];
+        $listItems = [];
 
         foreach ($places as $place) {
-            $before = $texts[count($texts) - 1];
-            $after = $this->splitAt($place, $before);
-            $id = $numId();
-            $list = array_map(
-                fn (array $pieces): Element => $this->createItem($before, $place, $pieces, $id),
-                $items,
-            );
-            $this->removeWithEmptyParents($place, $before);
-            $this->trim($before, true);
-            $this->trim($after, false);
-            $new = [...$list, $after];
-            $before->after(...$new);
+            [$list, $after] = $this->replacePlace($place, $texts[count($texts) - 1], $items, $numId());
+            array_push($listItems, ...$list);
             $texts[] = $after;
-            array_push($all, ...$new);
+        }
+
+        $lastText = $texts[count($texts) - 1];
+        $first = $this->hasContent($paragraph) ? $paragraph : $listItems[0];
+        $last = $this->hasContent($lastText) ? $lastText : $listItems[count($listItems) - 1];
+
+        foreach ($pageBreak as $element) {
+            $this->xml->insertInOrder($this->xml->properties($first, 'pPr'), $element, self::BEFORE_PAGE_BREAK);
+        }
+
+        foreach ($sectionBreak as $element) {
+            $this->xml->properties($last, 'pPr')->append($element);
         }
 
         foreach ($texts as $text) {
             if (!$this->hasContent($text)) {
-                $this->mergeIntoNeighbour($text, $text === $texts[count($texts) - 1]);
-                $all = array_values(array_filter($all, static fn (Element $other): bool => $other !== $text));
+                $this->mergeIntoNeighbour($text, $text === $lastText);
             }
         }
 
-        foreach ($pageBreak as $element) {
-            $this->xml->insertInOrder($this->xml->properties($all[0], 'pPr'), $element, self::BEFORE_PAGE_BREAK);
-        }
-
-        foreach ($sectionBreak as $element) {
-            $this->xml->properties($all[count($all) - 1], 'pPr')->append($element);
-        }
-
         return true;
+    }
+
+    /**
+     * Splits the paragraph at the run and puts a list in between.
+     *
+     * @param non-empty-list<list<TextPiece>> $items
+     * @return array{non-empty-list<Element>, Element} the list items, and the paragraph with the text after them
+     */
+    private function replacePlace(Element $place, Element $paragraph, array $items, int $numId): array
+    {
+        $after = $this->splitAt($place, $paragraph);
+        $list = array_map(
+            fn (array $pieces): Element => $this->createItem($paragraph, $place, $pieces, $numId),
+            $items,
+        );
+        $this->removeWithEmptyParents($place, $paragraph);
+        $this->trim($paragraph, true);
+        $this->trim($after, false);
+        $paragraph->after(...[...$list, $after]);
+
+        return [$list, $after];
     }
 
     /**

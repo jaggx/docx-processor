@@ -92,12 +92,7 @@ final class Blocks
      */
     private function replace(Element $opening, Element $closing, int $count, bool $indexed): void
     {
-        $content = [];
-
-        for ($node = $opening->nextSibling; $node !== null && $node !== $closing; $node = $node->nextSibling) {
-            $content[] = $node;
-        }
-
+        $content = self::nodesBetween($opening, $closing);
         $ranges = $this->ranges([$opening, $closing, ...($count === 0 ? $content : [])]);
         $clones = $count === 0 ? [] : [$content];
         // Every place where content is joined has a paragraph, which is removed at the end if it is not needed.
@@ -113,17 +108,10 @@ final class Blocks
 
         for ($number = 2; $number <= $count; $number++) {
             $joint = $this->xml->createElement($closing, 'p');
-            $closing->before($joint);
-            $joints[] = $joint;
-            $clone = [];
-
-            foreach ($content as $node) {
-                $copy = $node->cloneNode(true);
-                $closing->before($copy);
-                $clone[] = $copy;
-            }
-
+            $clone = array_map(static fn (Node $node): Node => $node->cloneNode(true), $content);
+            $closing->before($joint, ...$clone);
             $drawingId = $this->makeUnique($clone, $drawingId);
+            $joints[] = $joint;
             $clones[] = $clone;
         }
 
@@ -138,6 +126,20 @@ final class Blocks
         }
 
         $this->removeBrokenRanges($ranges);
+    }
+
+    /**
+     * @return list<Node>
+     */
+    private static function nodesBetween(Element $opening, Element $closing): array
+    {
+        $nodes = [];
+
+        for ($node = $opening->nextSibling; $node !== null && $node !== $closing; $node = $node->nextSibling) {
+            $nodes[] = $node;
+        }
+
+        return $nodes;
     }
 
     /**
@@ -197,16 +199,8 @@ final class Blocks
      */
     private function removeUnlessNeeded(Element $paragraph): void
     {
-        $previous = $paragraph->previousElementSibling;
-        $next = $paragraph->nextElementSibling;
-
-        while ($previous !== null && !in_array($previous->localName, self::BLOCK_LEVEL, true)) {
-            $previous = $previous->previousElementSibling;
-        }
-
-        while ($next !== null && !in_array($next->localName, self::BLOCK_LEVEL, true)) {
-            $next = $next->nextElementSibling;
-        }
+        $previous = self::neighbour($paragraph, true);
+        $next = self::neighbour($paragraph, false);
 
         // Word merges tables that touch, and a cell must end with a paragraph.
         $isNeeded = ($previous === null || $previous->localName === 'tbl')
@@ -220,6 +214,20 @@ final class Blocks
 
         // An empty list item would still show its bullet or number.
         $this->xml->remove('*[not(self::w:pPr)] | w:pPr/w:numPr', $paragraph);
+    }
+
+    /**
+     * @return Element|null the nearest paragraph, table or the like before or after the paragraph
+     */
+    private static function neighbour(Element $paragraph, bool $isBefore): ?Element
+    {
+        $element = $paragraph;
+
+        do {
+            $element = $isBefore ? $element->previousElementSibling : $element->nextElementSibling;
+        } while ($element !== null && !in_array($element->localName, self::BLOCK_LEVEL, true));
+
+        return $element;
     }
 
     /**
