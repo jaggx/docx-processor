@@ -71,4 +71,13 @@ final readonly class Length
 
         return new self((int) round($percentage * 50), true);
     }
+
+    /**
+     * @internal
+     * @throws InvalidArgument if the result is more than 22 inches
+     */
+    public function times(float $factor): self
+    {
+        return self::inches($this->value / self::TWIPS_PER_INCH * $factor);
+    }
 }

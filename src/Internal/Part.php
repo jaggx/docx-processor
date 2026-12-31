@@ -7,6 +7,7 @@ namespace Jaggx\DocxProcessor\Internal;
 use Closure;
 use Dom\Element;
 use Jaggx\DocxProcessor\Exception\InvalidTemplate;
+use Jaggx\DocxProcessor\Image;
 
 /**
  * An XML part of the document that can contain Placeholders: the main document, a header or a footer.
@@ -21,18 +22,10 @@ final class Part
 
     private readonly ParagraphSplitter $splitter;
 
-    private function __construct(private readonly WordXml $xml)
+    public function __construct(private readonly WordXml $xml, private readonly Images $images)
     {
         $this->blocks = new Blocks($xml);
         $this->splitter = new ParagraphSplitter($xml);
-    }
-
-    /**
-     * @throws InvalidTemplate if the XML is malformed, has a DOCTYPE or is not Transitional WordprocessingML
-     */
-    public static function fromXml(string $xml): self
-    {
-        return new self(WordXml::fromString($xml));
     }
 
     public function toXml(): string
@@ -88,6 +81,27 @@ final class Part
                 $this->changed = true;
             }
         }
+    }
+
+    /**
+     * @throws InvalidTemplate if the styles of the template are broken
+     */
+    public function setImage(string $name, Image $image): void
+    {
+        foreach ($this->fillableParagraphs([$name => $image]) as $paragraph => $text) {
+            foreach ($text->isolate($name) as $run) {
+                $this->images->insert($paragraph, $run, $image);
+                $this->changed = true;
+            }
+        }
+    }
+
+    /**
+     * @return array<string, ImageFile> the images that were set and are still in the document, by relationship ID
+     */
+    public function images(): array
+    {
+        return $this->images->used();
     }
 
     /**

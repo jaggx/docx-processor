@@ -9,13 +9,16 @@ use Jaggx\DocxProcessor\Exception\CannotSaveDocument;
 use Jaggx\DocxProcessor\Exception\InvalidArgument;
 use Jaggx\DocxProcessor\Exception\InvalidTemplate;
 use Jaggx\DocxProcessor\Internal\BlockContent;
+use Jaggx\DocxProcessor\Internal\Images;
 use Jaggx\DocxProcessor\Internal\ListContent;
 use Jaggx\DocxProcessor\Internal\Numbering;
 use Jaggx\DocxProcessor\Internal\Package;
 use Jaggx\DocxProcessor\Internal\Part;
+use Jaggx\DocxProcessor\Internal\Sections;
 use Jaggx\DocxProcessor\Internal\Styles;
 use Jaggx\DocxProcessor\Internal\TableContent;
 use Jaggx\DocxProcessor\Internal\TableLayout;
+use Jaggx\DocxProcessor\Internal\TextArea;
 use Jaggx\DocxProcessor\Internal\TextPiece;
 use Jaggx\DocxProcessor\Internal\WordXml;
 
@@ -44,13 +47,21 @@ final class Template
     public static function open(string $path): self
     {
         $package = Package::open($path);
+        $styles = new Styles($package);
+        $mainXml = WordXml::fromString($package->read($package->mainPart));
+        $sections = new Sections($package, $mainXml);
         $parts = [];
 
         foreach ($package->partsOfType(self::EDITABLE_CONTENT_TYPES) as $name) {
-            $parts[$name] = Part::fromXml($package->read($name));
+            $isMain = $name === $package->mainPart;
+            $xml = $isMain ? $mainXml : WordXml::fromString($package->read($name));
+            $textArea = $isMain
+                ? $sections->textAreaAt(...)
+                : static fn (): TextArea => $sections->textAreaOf($name);
+            $parts[$name] = new Part($xml, new Images($xml, $styles, $textArea));
         }
 
-        return new self($package, $parts, Numbering::open($package), new Styles($package));
+        return new self($package, $parts, Numbering::open($package), $styles);
     }
 
     /**
@@ -100,6 +111,24 @@ final class Template
 
         foreach ($this->parts as $part) {
             $part->setText($pieces);
+        }
+
+        return $this;
+    }
+
+    /**
+     * Replaces every occurrence of the Placeholder ${name} in the body, headers and footers with an image.
+     *
+     * The image is in the line, between the text before and after the Placeholder.
+     * An exact line spacing becomes a minimum, because it would cut off the image.
+     * A name that is not in the document is ignored, and so is the opening marker of a Block.
+     *
+     * @throws InvalidTemplate if the styles of the template are broken
+     */
+    public function setImage(string $name, Image $image): self
+    {
+        foreach ($this->parts as $part) {
+            $part->setImage($name, $image);
         }
 
         return $this;
@@ -228,7 +257,8 @@ final class Template
     {
         $changedParts = array_filter($this->parts, static fn (Part $part): bool => $part->changed);
         $files = array_map(static fn (Part $part): string => $part->toXml(), $changedParts);
-        $this->package->save($path, $files + $this->numbering->changedParts());
+        $images = array_map(static fn (Part $part): array => $part->images(), $changedParts);
+        $this->package->save($path, $files + $this->numbering->changedParts(), $images);
 
         return $this;
     }

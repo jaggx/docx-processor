@@ -112,7 +112,7 @@ final class Blocks
             }
         }
 
-        $drawingId = $count > 1 ? $this->highestDrawingId() : 0;
+        $drawingId = $count > 1 ? $this->xml->highestDrawingId() : 0;
 
         for ($number = 2; $number <= $count; $number++) {
             $joint = $this->xml->createElement('p');
@@ -180,14 +180,6 @@ final class Blocks
         }
 
         return $drawingId;
-    }
-
-    private function highestDrawingId(): int
-    {
-        return max([0, ...array_map(
-            static fn (Element $element): int => (int) $element->getAttribute('id'),
-            $this->xml->elements('//wp:docPr'),
-        )]);
     }
 
     /**

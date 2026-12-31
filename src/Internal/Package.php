@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Jaggx\DocxProcessor\Internal;
 
 use Dom\Element;
-use Dom\XMLDocument;
 use Jaggx\DocxProcessor\Exception\CannotSaveDocument;
 use Jaggx\DocxProcessor\Exception\InvalidTemplate;
 use ZipArchive;
@@ -27,29 +26,24 @@ final class Package
     private const string EMPTY_RELATIONSHIPS
         = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>';
 
+    private const string IMAGE_RELATIONSHIP_TYPE
+        = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image';
+
     private bool $hasNewParts = false;
 
-    /** The directory of the main part, which its relationships are relative to. */
-    private readonly string $directory;
-
-    private readonly string $relationshipsName;
-
-    private readonly XMLDocument $relationships;
+    /** The relationships of the main part. */
+    private readonly PackageXml $relationships;
 
     /**
      * @param array<string, string> $types the content type of each part, by its name in the zip
      */
     private function __construct(
         private readonly string $path,
-        private readonly XMLDocument $contentTypes,
+        private readonly PackageXml $contentTypes,
         private readonly array $types,
-        string $mainPart,
+        public readonly string $mainPart,
     ) {
-        $this->directory = dirname($mainPart) === '.' ? '' : dirname($mainPart) . '/';
-        $relationshipsName = $this->directory . '_rels/' . basename($mainPart) . '.rels';
-        $existing = $this->find($relationshipsName);
-        $this->relationshipsName = $existing ?? $relationshipsName;
-        $this->relationships = WordXml::parse($existing === null ? self::EMPTY_RELATIONSHIPS : $this->read($existing));
+        $this->relationships = $this->relationshipsOf($mainPart);
     }
 
     /**
@@ -65,7 +59,7 @@ final class Package
         $xml = $zip->getFromName(self::CONTENT_TYPES_NAME);
 
         if ($xml !== false) {
-            $contentTypes = WordXml::parse($xml);
+            $contentTypes = PackageXml::fromString($xml);
             $types = self::types($zip, $contentTypes);
             // The main part is not always word/document.xml.
             $mainPart = array_search(self::MAIN_CONTENT_TYPE, $types, true);
@@ -100,13 +94,27 @@ final class Package
      */
     public function relatedPart(string $relationshipType): ?string
     {
-        foreach (self::children($this->relationships) as $relationship) {
+        foreach ($this->relationships->elements() as $relationship) {
             if ($relationship->getAttribute('Type') === $relationshipType) {
                 $name = $this->find($this->resolve((string) $relationship->getAttribute('Target')));
 
                 if ($name !== null) {
                     return $name;
                 }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return string|null the name of the part to which the main part has a relationship with this ID
+     */
+    public function relatedPartById(string $id): ?string
+    {
+        foreach ($this->relationships->elements() as $relationship) {
+            if ($relationship->getAttribute('Id') === $id) {
+                return $this->find($this->resolve((string) $relationship->getAttribute('Target')));
             }
         }
 
@@ -122,7 +130,7 @@ final class Package
     {
         $ids = [];
 
-        foreach (self::children($this->relationships) as $relationship) {
+        foreach ($this->relationships->elements() as $relationship) {
             // Any relationship of this type points to a part that does not exist.
             if ($relationship->getAttribute('Type') === $relationshipType) {
                 $relationship->remove();
@@ -131,22 +139,23 @@ final class Package
             }
         }
 
+        $directory = self::directory($this->mainPart);
         $file = self::unused($baseName . '%s.xml', fn (string $file): bool
-            => $this->find($this->directory . $file) !== null);
-        $name = $this->directory . $file;
+            => $this->find($directory . $file) !== null);
+        $name = $directory . $file;
 
-        foreach (self::children($this->contentTypes) as $type) {
+        foreach ($this->contentTypes->elements() as $type) {
             if (strcasecmp((string) $type->getAttribute('PartName'), '/' . $name) === 0) {
                 $type->remove();
             }
         }
 
-        self::append($this->relationships, 'Relationship', [
+        $this->relationships->append('Relationship', [
             'Id' => self::unused("rId_$baseName%s", static fn (string $id): bool => in_array($id, $ids, true)),
             'Type' => $relationshipType,
             'Target' => $file,
         ]);
-        self::append($this->contentTypes, 'Override', ['PartName' => '/' . $name, 'ContentType' => $contentType]);
+        $this->contentTypes->append('Override', ['PartName' => '/' . $name, 'ContentType' => $contentType]);
         $this->hasNewParts = true;
 
         return $name;
@@ -156,14 +165,17 @@ final class Package
      * Writes a copy of the package with these files changed or added.
      *
      * @param array<string, string> $files the content by name
+     * @param array<string, array<string, ImageFile>> $images the images by relationship ID, by the part that has them
      * @throws CannotSaveDocument if the output cannot be written; no partial output is left behind
      */
-    public function save(string $path, array $files): void
+    public function save(string $path, array $files, array $images = []): void
     {
         if ($this->hasNewParts) {
-            $files[$this->relationshipsName] = (string) $this->relationships->saveXml();
-            $files[self::CONTENT_TYPES_NAME] = (string) $this->contentTypes->saveXml();
+            $files[$this->relationshipsName($this->mainPart)] = $this->relationships->toString();
+            $files[self::CONTENT_TYPES_NAME] = $this->contentTypes->toString();
         }
+
+        $files = $this->imageFiles(array_filter($images)) + $files;
 
         // Written next to the output, so that the rename stays on one filesystem and is atomic.
         $temporaryPath = $path . '.' . bin2hex(random_bytes(8)) . '.tmp';
@@ -173,6 +185,104 @@ final class Package
 
             throw new CannotSaveDocument("The document could not be saved to \"$path\".");
         }
+    }
+
+    /**
+     * Connects the images to their parts in copies, because the next save can have other images.
+     *
+     * @param array<string, non-empty-array<string, ImageFile>> $images
+     * @return array<string, string> the content by name
+     */
+    private function imageFiles(array $images): array
+    {
+        if ($images === []) {
+            return [];
+        }
+
+        $files = [];
+        $contentTypes = $this->contentTypes->copy();
+
+        foreach ($images as $part => $partImages) {
+            $relationships = $part === $this->mainPart ? $this->relationships->copy() : $this->relationshipsOf($part);
+            $ids = array_map(
+                static fn (Element $relationship): ?string => $relationship->getAttribute('Id'),
+                $relationships->elements(),
+            );
+
+            foreach ($partImages as $id => $image) {
+                $target = "media/$id.$image->extension";
+                $name = self::directory($part) . $target;
+
+                // The ID follows from the content, so an existing one is of the same image in an earlier output.
+                if (!in_array($id, $ids, true)) {
+                    $relationships->append('Relationship', [
+                        'Id' => $id,
+                        'Type' => self::IMAGE_RELATIONSHIP_TYPE,
+                        'Target' => $target,
+                    ]);
+                }
+
+                if (!isset($files[$name])) {
+                    self::declareImage($contentTypes, $name, $image);
+                    $files[$name] = $image->content;
+                }
+            }
+
+            $files[$this->relationshipsName($part)] = $relationships->toString();
+        }
+
+        $files[self::CONTENT_TYPES_NAME] = $contentTypes->toString();
+
+        return $files;
+    }
+
+    private static function declareImage(PackageXml $contentTypes, string $name, ImageFile $image): void
+    {
+        $default = null;
+
+        foreach ($contentTypes->elements() as $type) {
+            if (strcasecmp((string) $type->getAttribute('PartName'), '/' . $name) === 0) {
+                return;
+            }
+
+            if (strcasecmp((string) $type->getAttribute('Extension'), $image->extension) === 0) {
+                $default = $type->getAttribute('ContentType');
+            }
+        }
+
+        if ($default === null) {
+            $contentTypes->append('Default', [
+                'Extension' => $image->extension,
+                'ContentType' => $image->contentType,
+            ]);
+        } elseif ($default !== $image->contentType) {
+            $contentTypes->append('Override', ['PartName' => '/' . $name, 'ContentType' => $image->contentType]);
+        }
+    }
+
+    /**
+     * @throws InvalidTemplate if the relationships are broken
+     */
+    private function relationshipsOf(string $part): PackageXml
+    {
+        $name = $this->relationshipsName($part);
+
+        return PackageXml::fromString($this->find($name) === null ? self::EMPTY_RELATIONSHIPS : $this->read($name));
+    }
+
+    private function relationshipsName(string $part): string
+    {
+        $name = self::directory($part) . '_rels/' . basename($part) . '.rels';
+
+        return $this->find($name) ?? $name;
+    }
+
+    /**
+     * @return string the directory of a part, which its relationships are relative to
+     */
+    private static function directory(string $part): string
+    {
+        return dirname($part) === '.' ? '' : dirname($part) . '/';
     }
 
     /**
@@ -222,13 +332,13 @@ final class Package
     /**
      * @return array<string, string> the content type of each part, by its name in the zip
      */
-    private static function types(ZipArchive $zip, XMLDocument $contentTypes): array
+    private static function types(ZipArchive $zip, PackageXml $contentTypes): array
     {
         $defaults = [];
         $overrides = [];
 
         // Part names and extensions are case-insensitive.
-        foreach (self::children($contentTypes) as $element) {
+        foreach ($contentTypes->elements() as $element) {
             $type = (string) $element->getAttribute('ContentType');
 
             if ($element->localName === 'Default') {
@@ -276,7 +386,9 @@ final class Package
     {
         $segments = [];
 
-        foreach (explode('/', str_starts_with($target, '/') ? $target : $this->directory . $target) as $segment) {
+        $path = str_starts_with($target, '/') ? $target : self::directory($this->mainPart) . $target;
+
+        foreach (explode('/', $path) as $segment) {
             if ($segment === '..') {
                 array_pop($segments);
             } elseif ($segment !== '' && $segment !== '.') {
@@ -285,43 +397,6 @@ final class Package
         }
 
         return implode('/', $segments);
-    }
-
-    /**
-     * @return list<Element>
-     */
-    private static function children(XMLDocument $document): array
-    {
-        $children = [];
-
-        foreach ($document->documentElement->childNodes ?? [] as $node) {
-            if ($node instanceof Element) {
-                $children[] = $node;
-            }
-        }
-
-        return $children;
-    }
-
-    /**
-     * @param array<string, string> $attributes
-     */
-    private static function append(XMLDocument $document, string $name, array $attributes): void
-    {
-        $root = $document->documentElement;
-
-        if ($root === null) {
-            return;
-        }
-
-        $prefix = $root->prefix === null ? '' : $root->prefix . ':';
-        $element = $document->createElementNS($root->namespaceURI, $prefix . $name);
-
-        foreach ($attributes as $attribute => $value) {
-            $element->setAttribute($attribute, $value);
-        }
-
-        $root->append($element);
     }
 
     /**

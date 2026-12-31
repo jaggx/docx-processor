@@ -13,7 +13,7 @@ use LogicException;
 use Throwable;
 
 /**
- * Queries know the prefixes w, w14 and wp, whatever prefixes the document itself uses.
+ * Queries know the prefixes w, w14, wp, a and r, whatever prefixes the document itself uses.
  *
  * @internal
  */
@@ -23,7 +23,12 @@ final class WordXml
 
     public const string WORD_2010_NAMESPACE = 'http://schemas.microsoft.com/office/word/2010/wordml';
 
-    private const string DRAWING_NAMESPACE = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
+    public const string DRAWING_NAMESPACE = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
+
+    public const string GRAPHIC_NAMESPACE = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+
+    public const string RELATIONSHIP_NAMESPACE
+        = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 
     /** The elements that make up the text of a container. The others are properties and range markup. */
     private const array BLOCK_LEVEL = ['p', 'tbl', 'sdt', 'customXml', 'altChunk'];
@@ -58,6 +63,8 @@ final class WordXml
         $this->xpath->registerNamespace('w', self::WORD_NAMESPACE);
         $this->xpath->registerNamespace('w14', self::WORD_2010_NAMESPACE);
         $this->xpath->registerNamespace('wp', self::DRAWING_NAMESPACE);
+        $this->xpath->registerNamespace('a', self::GRAPHIC_NAMESPACE);
+        $this->xpath->registerNamespace('r', self::RELATIONSHIP_NAMESPACE);
     }
 
     /**
@@ -107,12 +114,40 @@ final class WordXml
         $element = $this->document->createElementNS(self::WORD_NAMESPACE, $prefix . $name);
 
         foreach ($attributes as $attribute => $value) {
-            $element->setAttributeNS(self::WORD_NAMESPACE, ($this->prefix ?? 'w') . ':' . $attribute, $value);
+            $this->setAttribute($element, $attribute, $value);
         }
 
         $element->append(...$children);
 
         return $element;
+    }
+
+    /**
+     * Creates an element of another vocabulary than WordprocessingML.
+     *
+     * @param string $name the name with its prefix
+     * @param array<string, string|int> $attributes the values by name
+     */
+    public function createForeignElement(
+        string $namespace,
+        string $name,
+        array $attributes = [],
+        Element ...$children,
+    ): Element {
+        $element = $this->document->createElementNS($namespace, $name);
+
+        foreach ($attributes as $attribute => $value) {
+            $element->setAttribute($attribute, (string) $value);
+        }
+
+        $element->append(...$children);
+
+        return $element;
+    }
+
+    public function setAttribute(Element $element, string $name, string $value): void
+    {
+        $element->setAttributeNS(self::WORD_NAMESPACE, ($this->prefix ?? 'w') . ':' . $name, $value);
     }
 
     public static function attribute(Element $element, string $name): string
@@ -157,6 +192,14 @@ final class WordXml
         }
 
         $parent->insertBefore($child, $next);
+    }
+
+    public function highestDrawingId(): int
+    {
+        return max([0, ...array_map(
+            static fn (Element $element): int => (int) $element->getAttribute('id'),
+            $this->elements('//wp:docPr'),
+        )]);
     }
 
     /**

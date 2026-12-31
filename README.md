@@ -12,6 +12,7 @@ Design the document in Word, write placeholders such as `${customer}` where the 
 
 - **Text:** replace placeholders in the body, headers and footers.
 - **Rich text:** set different style options for each piece of a value.
+- **Images:** put a PNG, JPEG or GIF in place of a placeholder.
 - **Lists:** put a bullet or numbered list in place of a placeholder.
 - **Tables:** put a table in place of a placeholder.
 - **Blocks:** clone, keep or remove whole parts of a document.
@@ -97,6 +98,32 @@ $document->setText(
 `setMultipleText()` accepts `RichText` values too.
 
 The options are `bold`, `italic`, `underline`, `color` (six hex digits) and `size` (in points). Anything you leave out follows the placeholder, and `false` turns bold, italic or underline off.
+
+### Images
+
+Put an image in place of a placeholder:
+
+```php
+use Jaggx\DocxProcessor\Image;
+use Jaggx\DocxProcessor\Length;
+
+$document->setImage('logo', Image::fromFile('logo.png', width: Length::cm(4), description: 'Acme logo'));
+$document->setImage('code', Image::fromString($bytes));
+$document->setImage('signature', Image::fromBase64($dataUri));
+```
+
+`fromBase64()` accepts plain base64 and data URIs such as `data:image/png;base64,…`. The format, which can be PNG, JPEG or GIF, is read from the content.
+
+The image is placed in the line, like a character. To centre it or give it a line of its own, format the placeholder that way in Word.
+
+| Option | Meaning |
+| --- | --- |
+| `width`, `height` | a `Length`; with only one of them, the other follows the proportions |
+| `description` | the alternative text, for people who cannot see the image |
+
+Without a width and height, an image has 96 pixels per inch and is made smaller if it does not fit on the page or in the table cell.
+
+Photos that a camera stored on their side are shown upright. An exact line spacing of the paragraph becomes a minimum, because Word would cut off the image.
 
 ### Bullet and numbered lists
 
@@ -275,12 +302,13 @@ Every exception implements `DocxProcessorException`, in the namespace `Jaggx\Doc
 | Exception | Thrown when |
 | --- | --- |
 | `InvalidTemplate` | the template is missing, unreadable or not a valid `.docx` file |
-| `InvalidArgument` | a colour, size, number of copies or table option is not possible |
+| `InvalidArgument` | an image cannot be read, or a colour, size, number of copies or table option is not possible |
 | `CannotSaveDocument` | the output cannot be written |
 
 ## Limitations
 
 - Lists have one level, and table cells cannot contain lists.
+- Images cannot be added to lists, rich text or tables that are built in PHP.
 - Both markers of a block must be in the same body, table cell, header or footer, so a block cannot repeat table rows.
 - Files saved as "Strict Open XML Document" are not supported. Save them as a normal Word document (`.docx`) first.
 
