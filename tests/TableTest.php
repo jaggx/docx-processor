@@ -8,7 +8,6 @@ use Jaggx\DocxProcessor\Borders;
 use Jaggx\DocxProcessor\BorderStyle;
 use Jaggx\DocxProcessor\Cell;
 use Jaggx\DocxProcessor\Exception\InvalidArgument;
-use Jaggx\DocxProcessor\Exception\InvalidTemplate;
 use Jaggx\DocxProcessor\Length;
 use Jaggx\DocxProcessor\Padding;
 use Jaggx\DocxProcessor\RichText;
@@ -241,13 +240,6 @@ it('finds a style by its name or ID', function (string $style, ?string $id): voi
 
 it('uses the default look for a style in a template without styles', function (): void {
     expect(insertTable(Table::create(style: 'No')->addRow(['1'])))->toContain('<w:tblBorders>');
-});
-
-it('rejects a broken styles part when a style is used', function (): void {
-    $document = Template::open(docxWithStyles('<broken>'))->insertTable('text', [['1']]);
-
-    expect(static fn () => $document->insertTable('text', Table::create(style: 'S')->addRow(['1'])))
-        ->toThrow(InvalidTemplate::class);
 });
 
 it('inserts tables in headers and cells', function (): void {

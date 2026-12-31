@@ -6,7 +6,6 @@ namespace Jaggx\DocxProcessor\Internal;
 
 use Closure;
 use Dom\Element;
-use Jaggx\DocxProcessor\Exception\InvalidTemplate;
 use Jaggx\DocxProcessor\Image;
 
 /**
@@ -83,9 +82,6 @@ final class Part
         }
     }
 
-    /**
-     * @throws InvalidTemplate if the styles of the template are broken
-     */
     public function setImage(string $name, Image $image): void
     {
         foreach ($this->fillableParagraphs([$name => $image]) as $paragraph => $text) {

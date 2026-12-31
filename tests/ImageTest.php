@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Jaggx\DocxProcessor\Exception\InvalidArgument;
-use Jaggx\DocxProcessor\Exception\InvalidTemplate;
 use Jaggx\DocxProcessor\Image;
 use Jaggx\DocxProcessor\Length;
 use Jaggx\DocxProcessor\Template;
@@ -324,11 +323,3 @@ it('rejects a size that is not possible', function (?Length $width, ?Length $hei
     'no height' => [Length::cm(1), Length::cm(0)],
     'other side too long' => [null, Length::inches(20)],
 ])->throws(InvalidArgument::class);
-
-it('rejects broken styles', function (): void {
-    $template = docxWithStyles('<w:style', [
-        'word/document.xml' => readPart(docxWithBody(paragraph('${a}'))),
-    ]);
-
-    Template::open($template)->setImage('a', Image::fromString(png()));
-})->throws(InvalidTemplate::class);

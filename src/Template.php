@@ -47,7 +47,7 @@ final class Template
     public static function open(string $path): self
     {
         $package = Package::open($path);
-        $styles = new Styles($package);
+        $styles = Styles::open($package);
         $mainXml = WordXml::fromString($package->read($package->mainPart));
         $sections = new Sections($package, $mainXml);
         $parts = [];
@@ -122,8 +122,6 @@ final class Template
      * The image is in the line, between the text before and after the Placeholder.
      * An exact line spacing becomes a minimum, because it would cut off the image.
      * A name that is not in the document is ignored, and so is the opening marker of a Block.
-     *
-     * @throws InvalidTemplate if the styles of the template are broken
      */
     public function setImage(string $name, Image $image): self
     {
@@ -185,7 +183,6 @@ final class Template
      *
      * @param Table|array<array<string|RichText|Cell>> $table a table, or only its rows
      * @throws InvalidArgument if cells overlap, or the number of columns is above 63 or not that of the column widths
-     * @throws InvalidTemplate if the table has a style and the styles of the template are broken
      */
     public function insertTable(string $name, Table|array $table): self
     {

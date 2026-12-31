@@ -87,6 +87,10 @@ it('rejects broken content types', function (): void {
     Template::open(docxWithParts(['[Content_Types].xml' => str_replace('</Types>', '', $types)]));
 })->throws(InvalidTemplate::class);
 
+it('rejects a broken styles part', function (): void {
+    Template::open(docxWithStyles('<broken>'));
+})->throws(InvalidTemplate::class);
+
 it('rejects a broken header', function (): void {
     Template::open(docxWithHeader('<w:hdr'));
 })->throws(InvalidTemplate::class);
