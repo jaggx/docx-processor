@@ -228,13 +228,16 @@ final class Blocks
 
             foreach ($this->xml->elements("//w:{$kind}Start | //w:{$kind}End") as $element) {
                 if (isset($ids[WordXml::attribute($element, 'id')])) {
-                    $halves[WordXml::attribute($element, 'id')][] = $element;
+                    $halves[WordXml::attribute($element, 'id')][$element->localName][] = $element;
                 }
             }
 
             foreach ($halves as $elements) {
+                // Both copies of a text box have the same ranges, so there can be more than one of each half.
                 if (count($elements) === 1) {
-                    $elements[0]->remove();
+                    foreach (array_merge(...array_values($elements)) as $element) {
+                        $element->remove();
+                    }
                 }
             }
         }

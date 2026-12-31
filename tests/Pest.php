@@ -13,6 +13,8 @@ use Jaggx\DocxProcessor\Template;
 
 const TABLE = '<w:tbl><w:tblPr/><w:tblGrid/><w:tr><w:tc><w:p/></w:tc></w:tr></w:tbl>';
 const RED_RUN = '<w:r><w:rPr><w:color w:val="FF0000"/></w:rPr><w:t xml:space="preserve">X</w:t></w:r>';
+const WORD = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+const COMPATIBILITY = 'http://schemas.openxmlformats.org/markup-compatibility/2006';
 const BULLETS = '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>';
 
 function temporaryDirectory(): string
@@ -93,24 +95,49 @@ function readPart(string $path, string $part = 'word/document.xml'): string
 /**
  * Finds what is wrong with a WordprocessingML part, apart from Word's own attributes that the schema does not know.
  *
+ * The content of a text box is checked on its own, because the schema does not know the shapes around it.
+ *
  * @return list<string>
  */
 function schemaErrors(string $xml): array
 {
     $document = XMLDocument::createFromString($xml);
+    $errors = [];
+
+    // From last to first, so that a text box in a text box is taken out before the outer one is checked.
+    foreach (array_reverse(iterator_to_array($document->getElementsByTagNameNS(WORD, 'txbxContent'))) as $box) {
+        if ($box->firstElementChild === null) {
+            $errors[] = 'A text box is empty.';
+        }
+
+        $content = XMLDocument::createFromString(documentXml(''));
+        $body = $content->getElementsByTagNameNS(WORD, 'body')->item(0);
+
+        foreach (iterator_to_array($box->childNodes) as $node) {
+            $body?->append($content->importNode($node, true));
+        }
+
+        $box->replaceChildren($document->createElementNS(WORD, 'w:p'));
+        array_push($errors, ...schemaErrors((string) $content->saveXml()));
+    }
+
+    foreach (iterator_to_array($document->getElementsByTagNameNS(COMPATIBILITY, 'AlternateContent')) as $shape) {
+        $shape->remove();
+    }
+
     $useInternalErrors = libxml_use_internal_errors(true);
     libxml_clear_errors();
     $document->schemaValidate(__DIR__ . '/Schemas/wordprocessingml.xsd');
-    $errors = array_map(static fn (LibXMLError $error): string => trim($error->message), libxml_get_errors());
+    $schemaErrors = array_map(static fn (LibXMLError $error): string => trim($error->message), libxml_get_errors());
     libxml_clear_errors();
     libxml_use_internal_errors($useInternalErrors);
 
     $ignored = '~attribute \'\{(http://schemas\.openxmlformats\.org/markup-compatibility/2006\}Ignorable'
         . '|http://schemas\.microsoft\.com/office/word/2010/wordml\}(paraId|textId))\' is not allowed\.$~';
-    $errors = array_values(array_filter(
-        $errors,
+    array_push($errors, ...array_values(array_filter(
+        $schemaErrors,
         static fn (string $error): bool => preg_match($ignored, $error) !== 1,
-    ));
+    )));
 
     // Word cannot open a cell that does not end with a paragraph, but the schema allows it.
     $xpath = new XPath($document);
@@ -220,6 +247,37 @@ function documentXml(string $body): string
 function paragraph(string $text): string
 {
     return '<w:p><w:r><w:t>' . $text . '</w:t></w:r></w:p>';
+}
+
+/**
+ * Creates a run with a text box as Word writes it: a shape, and a copy for programs that only know older shapes.
+ */
+function textBox(
+    string $content,
+    string $bodyProperties = '<wps:bodyPr/>',
+    string $textBoxAttributes = '',
+    string $style = 'width:200pt;height:100pt',
+): string {
+    return '<w:r><mc:AlternateContent><mc:Choice '
+        . 'xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" Requires="wps">'
+        . '<w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">'
+        . '<wp:extent cx="2540000" cy="1270000"/><wp:docPr id="1" name="Text Box 1"/>'
+        . '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+        . '<a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape">'
+        . '<wps:wsp><wps:cNvSpPr txBox="1"/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="2540000" cy="1270000"/>'
+        . '</a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></wps:spPr><wps:txbx><w:txbxContent>' . $content
+        . '</w:txbxContent></wps:txbx>' . $bodyProperties . '</wps:wsp></a:graphicData></a:graphic></wp:inline>'
+        . '</w:drawing></mc:Choice><mc:Fallback>' . oldTextBox($content, $style, $textBoxAttributes)
+        . '</mc:Fallback></mc:AlternateContent></w:r>';
+}
+
+/**
+ * Creates the w:pict of a text box as Word wrote it before 2010.
+ */
+function oldTextBox(string $content, string $style = '', string $attributes = ''): string
+{
+    return '<w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml" style="' . $style . '"><v:textbox' . $attributes
+        . '><w:txbxContent>' . $content . '</w:txbxContent></v:textbox></v:shape></w:pict>';
 }
 
 /**
@@ -366,6 +424,16 @@ function imageSizes(string $xml): array
         static fn (array $match): array => [intdiv((int) $match[1], 635), intdiv((int) $match[2], 635)],
         $matches,
     );
+}
+
+/**
+ * @return list<array{int, int}> the size of the image in each text box, in twips
+ */
+function sizesInTextBoxes(string $body, int $width = 2000, int $height = 1000): array
+{
+    $xml = imageBody(Image::fromString(png($width, $height)), $body);
+
+    return array_merge(...array_map(imageSizes(...), contents($xml, 'txbxContent')));
 }
 
 /**

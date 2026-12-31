@@ -87,7 +87,7 @@ final class Template
     }
 
     /**
-     * Replaces every occurrence of the Placeholder ${name} in the body, headers and footers.
+     * Replaces every occurrence of the Placeholder ${name} in the body, headers, footers and text boxes.
      *
      * The value is literal text in the formatting of the Placeholder, which the pieces of a RichText can override.
      * "\n" becomes a line break and "\t" a tab.
@@ -118,7 +118,7 @@ final class Template
     }
 
     /**
-     * Replaces every occurrence of the Placeholder ${name} in the body, headers and footers with an image.
+     * Replaces every occurrence of the Placeholder ${name} in the body, headers, footers and text boxes with an image.
      *
      * The image is in the line, between the text before and after the Placeholder.
      * An exact line spacing becomes a minimum, because it would cut off the image.
@@ -134,7 +134,7 @@ final class Template
     }
 
     /**
-     * Replaces every occurrence of the Placeholder ${name} in the body, headers and footers with a list.
+     * Replaces every occurrence of the Placeholder ${name} in the body, headers, footers and text boxes with a list.
      *
      * The paragraph is split: the text before and after the Placeholder gets its own paragraph, if there is any.
      * The items are in the formatting of the Placeholder, which a RichText can override.
@@ -175,7 +175,7 @@ final class Template
     }
 
     /**
-     * Replaces every occurrence of the Placeholder ${name} in the body, headers and footers with a table.
+     * Replaces every occurrence of the Placeholder ${name} in the body, headers, footers and text boxes with a table.
      *
      * The paragraph is split: the text before and after the Placeholder gets its own paragraph, if there is any.
      * The cells have the paragraph style and text formatting of the Placeholder, which their options can override.
@@ -214,7 +214,7 @@ final class Template
      * Replaces every Block with this name, markers included, with $count copies of its content.
      *
      * With $indexed, every name in the first Clone gets "#1" appended, in the second "#2", and so on.
-     * A Block's markers are each alone in a paragraph, in the same body, cell, header or footer.
+     * A Block's markers are each alone in a paragraph, in the same body, cell, text box, header or footer.
      * A name without such a Block is ignored.
      *
      * @throws InvalidArgument if the count is negative

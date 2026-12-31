@@ -20,6 +20,8 @@ final class ImageSpace
     /** A whole in fiftieths of a percent. */
     private const int FULL_WIDTH = 5000;
 
+    private readonly TextBoxSpace $textBoxSpace;
+
     /**
      * @param Closure(Element): TextArea $textArea the space on the page at a paragraph
      */
@@ -28,11 +30,12 @@ final class ImageSpace
         private readonly Styles $styles,
         private readonly Closure $textArea,
     ) {
+        $this->textBoxSpace = new TextBoxSpace($xml);
     }
 
     public function at(Element $paragraph): TextArea
     {
-        $area = ($this->textArea)($paragraph);
+        $area = $this->areaAround($paragraph);
         $width = $this->widthAround($paragraph, $area->width);
 
         foreach ([['left', 'start'], ['right', 'end']] as $sides) {
@@ -40,6 +43,19 @@ final class ImageSpace
         }
 
         return new TextArea($width, $area->height);
+    }
+
+    /**
+     * @return TextArea the space in the text box that contains the paragraph, or else on the page
+     */
+    private function areaAround(Element $paragraph): TextArea
+    {
+        // The outermost paragraph is the one in the text of the page.
+        $anchor = $this->xml->elements('ancestor-or-self::w:p', $paragraph)[0] ?? $paragraph;
+        $page = ($this->textArea)($anchor);
+        $textBox = $this->xml->elements('ancestor::w:txbxContent[1]', $paragraph)[0] ?? null;
+
+        return $textBox === null ? $page : $this->textBoxSpace->in($textBox, $page);
     }
 
     /**
@@ -59,18 +75,20 @@ final class ImageSpace
     }
 
     /**
-     * @return int the width inside the cell that contains the paragraph or table, or else that of the page
+     * @return int the width inside the cell that contains the paragraph or table, or else that of the page or text box
      */
-    private function widthAround(Element $element, int $pageWidth): int
+    private function widthAround(Element $element, int $areaWidth): int
     {
-        $cell = $this->xml->elements('ancestor::w:tc[1]', $element)[0] ?? null;
+        // A cell around the text box does not limit what is in the text box.
+        $container = 'ancestor::*[self::w:tc or self::w:txbxContent][1]';
+        $cell = $this->xml->elements($container . '[self::w:tc]', $element)[0] ?? null;
         $table = $this->xml->elements('ancestor::w:tbl[1]', $element)[0] ?? null;
 
         if ($cell === null || $table === null) {
-            return $pageWidth;
+            return $areaWidth;
         }
 
-        $outerWidth = $this->widthAround($table, $pageWidth);
+        $outerWidth = $this->widthAround($table, $areaWidth);
         $tableWidth = $this->width('w:tblPr/w:tblW', $table, $outerWidth) ?? $outerWidth;
         $cellWidth = $this->width('w:tcPr/w:tcW', $cell, $tableWidth);
 

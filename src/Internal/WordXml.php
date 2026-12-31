@@ -13,7 +13,7 @@ use LogicException;
 use Throwable;
 
 /**
- * Queries know the prefixes w, w14, wp, a and r, whatever prefixes the document itself uses.
+ * Queries know the prefixes w, w14, wp, wps, wpg, a, v and r, whatever prefixes the document itself uses.
  *
  * @internal
  */
@@ -24,6 +24,12 @@ final class WordXml
     public const string WORD_2010_NAMESPACE = 'http://schemas.microsoft.com/office/word/2010/wordml';
 
     public const string DRAWING_NAMESPACE = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
+
+    public const string SHAPE_NAMESPACE = 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape';
+
+    public const string GROUP_NAMESPACE = 'http://schemas.microsoft.com/office/word/2010/wordprocessingGroup';
+
+    public const string OLD_SHAPE_NAMESPACE = 'urn:schemas-microsoft-com:vml';
 
     public const string GRAPHIC_NAMESPACE = 'http://schemas.openxmlformats.org/drawingml/2006/main';
 
@@ -63,6 +69,9 @@ final class WordXml
         $this->xpath->registerNamespace('w', self::WORD_NAMESPACE);
         $this->xpath->registerNamespace('w14', self::WORD_2010_NAMESPACE);
         $this->xpath->registerNamespace('wp', self::DRAWING_NAMESPACE);
+        $this->xpath->registerNamespace('wps', self::SHAPE_NAMESPACE);
+        $this->xpath->registerNamespace('wpg', self::GROUP_NAMESPACE);
+        $this->xpath->registerNamespace('v', self::OLD_SHAPE_NAMESPACE);
         $this->xpath->registerNamespace('a', self::GRAPHIC_NAMESPACE);
         $this->xpath->registerNamespace('r', self::RELATIONSHIP_NAMESPACE);
     }
@@ -236,23 +245,25 @@ final class WordXml
     }
 
     /**
-     * @return list<Element> the paragraphs, outside text boxes, that can contain a name
+     * @return list<Element> the paragraphs, also in text boxes, that can contain a name
      */
     public function paragraphs(string $condition = '', ?Element $context = null): array
     {
         // The condition only skips paragraphs that cannot match, which is much faster than reading their runs.
-        $path = 'descendant-or-self::w:p[contains(., "{")][not(ancestor::w:txbxContent)]' . $condition;
+        $path = 'descendant-or-self::w:p[contains(., "{")]' . $condition;
 
         return $this->elements($path, $context ?? $this->document->documentElement);
     }
 
     /**
      * @param string $condition a predicate for the elements in the runs
-     * @return list<Element> the content of the runs, outside text boxes and tracked deletions
+     * @return list<Element> the content of the runs, without tracked deletions and the text boxes in the paragraph
      */
     public function runContent(Element $paragraph, string $condition = ''): array
     {
-        $runs = './/w:r[not(ancestor::w:txbxContent or ancestor::w:del or ancestor::w:moveFrom)]';
+        $textBoxes = count($this->elements('ancestor::w:txbxContent', $paragraph));
+        $runs = './/w:r[not(ancestor::w:del or ancestor::w:moveFrom)]'
+            . "[count(ancestor::w:txbxContent) = $textBoxes]";
 
         return $this->elements($runs . '/*' . $condition, $paragraph);
     }

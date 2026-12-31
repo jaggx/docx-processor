@@ -10,7 +10,7 @@ Create Word documents from templates in PHP by filling in placeholders.
 
 Design the document in Word, write placeholders such as `${customer}` where the data should go, and fill them in from PHP. The layout and styling stay in the template, so you can change them without touching the code.
 
-- **Text:** replace placeholders in the body, headers and footers.
+- **Text:** replace placeholders in the body, headers, footers and text boxes.
 - **Rich text:** set different style options for each piece of a value, and add line, paragraph and page breaks.
 - **Images:** put a PNG, JPEG or GIF in place of a placeholder.
 - **Lists:** put a bullet or numbered list in place of a placeholder.
@@ -147,7 +147,7 @@ The image is placed in the line, like a character. To centre it or give it a lin
 | `width`, `height` | a `Length`; with only one of them, the other follows the proportions |
 | `description` | the alternative text, for people who cannot see the image |
 
-Without a width and height, an image has 96 pixels per inch and is made smaller if it does not fit on the page or in the table cell.
+Without a width and height, an image has 96 pixels per inch and is made smaller if it does not fit on the page, in the table cell or in the text box.
 
 Photos that a camera stored on their side are shown upright. An exact line spacing of the paragraph becomes a minimum, because Word would cut off the image.
 
@@ -269,6 +269,15 @@ $document->removeBlock('discount');    // remove the content and the markers
 $document->cloneBlock('discount', 3);  // repeat the content three times
 ```
 
+### Text boxes
+
+Everything above also works in text boxes and other shapes that contain text, without extra code. A few things to know when you design the template:
+
+- The library does not change the size of a text box, so a long value can be cut off. Turn on "Resize shape to fit text" in Word for a text box with variable content.
+- Both markers of a block must be in the same text box.
+- Cloning a block also copies the text boxes in it. Position them relative to the paragraph, or the copies can end up on top of each other.
+- Word attaches a floating text box to a paragraph. If that is the paragraph of a block marker, the block is not found: drag the anchor to another paragraph.
+
 ### Lists of data
 
 To give every copy of a block its own values, clone it with `indexed: true`. The names in the first copy then end in `#1`, in the second in `#2`, and so on.
@@ -335,7 +344,8 @@ Every exception implements `DocxProcessorException`, in the namespace `Jaggx\Doc
 
 - Lists have one level, and table cells cannot contain lists.
 - Images cannot be added to lists, rich text or tables that are built in PHP.
-- Both markers of a block must be in the same body, table cell, header or footer, so a block cannot repeat table rows.
+- Both markers of a block must be in the same body, table cell, text box, header or footer, so a block cannot repeat table rows.
+- Text in SmartArt, charts and old WordArt is not replaced.
 - Files saved as "Strict Open XML Document" are not supported. Save them as a normal Word document (`.docx`) first.
 
 ## Development

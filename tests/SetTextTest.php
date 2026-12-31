@@ -35,14 +35,6 @@ it('leaves tracked deletions alone', function (string $body): void {
     'moved away' => '<w:p><w:moveFrom w:id="1" w:author="A"><w:r><w:t>${a}</w:t></w:r></w:moveFrom></w:p>',
 ]);
 
-it('leaves text boxes alone and fills the paragraph around them', function (): void {
-    $box = '<w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml"><v:textbox><w:txbxContent>'
-        . '<w:p><w:r><w:t>${a}</w:t></w:r></w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r>';
-
-    expect(fillBody('<w:p>' . $box . '<w:r><w:t>${a}</w:t></w:r></w:p>', 'X'))
-        ->toBe('<w:p>' . $box . '<w:r><w:t xml:space="preserve">X</w:t></w:r></w:p>');
-});
-
 it('uses the formatting of the run in which a split placeholder starts', function (): void {
     $body = '<w:p><w:r><w:t>Total: </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>$</w:t></w:r>'
         . '<w:proofErr w:type="spellStart"/><w:r><w:t>{</w:t></w:r>'
