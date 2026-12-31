@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Dom\Element;
 use Dom\XMLDocument;
 use Dom\XPath;
 use Jaggx\DocxProcessor\Cell;
@@ -319,4 +320,24 @@ function docxWithStyles(string $styles, array $parts = []): string
         'word/styles.xml' => '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
             . $styles . '</w:styles>',
     ] + $parts);
+}
+
+/**
+ * @param list<string> $definitions the types and groups that make up the element
+ * @return list<string> the names of the children, in the order of the schema
+ */
+function schemaChildren(array $definitions): array
+{
+    $schema = XMLDocument::createFromFile(__DIR__ . '/Schemas/ecma-376/wml.xsd');
+    $xpath = new XPath($schema);
+    $xpath->registerNamespace('xsd', 'http://www.w3.org/2001/XMLSchema');
+    $names = [];
+
+    foreach ($definitions as $definition) {
+        foreach ($xpath->query("/xsd:schema/*[@name=\"$definition\"]//xsd:element") as $element) {
+            $names[] = $element instanceof Element ? (string) $element->getAttribute('name') : '';
+        }
+    }
+
+    return $names;
 }

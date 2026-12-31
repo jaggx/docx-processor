@@ -72,7 +72,11 @@ final class Numbering
     public function numberedList(): int
     {
         $this->numberedDefinition ??= $this->addDefinition('decimal', '%1.');
-        $restart = $this->element('lvlOverride', ['ilvl' => '0'], $this->element('startOverride', ['val' => '1']));
+        $restart = $this->xml->createElement(
+            'lvlOverride',
+            ['ilvl' => '0'],
+            $this->xml->createElement('startOverride', ['val' => '1']),
+        );
 
         return $this->addList($this->numberedDefinition, $restart);
     }
@@ -88,21 +92,25 @@ final class Numbering
     private function addDefinition(string $format, string $text): int
     {
         $id = $this->highestId('abstractNum', 'abstractNumId') + 1;
-        $definition = $this->element(
+        $definition = $this->xml->createElement(
             'abstractNum',
             ['abstractNumId' => (string) $id],
-            $this->element('multiLevelType', ['val' => 'singleLevel']),
-            $this->element(
+            $this->xml->createElement('multiLevelType', ['val' => 'singleLevel']),
+            $this->xml->createElement(
                 'lvl',
                 ['ilvl' => '0'],
-                $this->element('start', ['val' => '1']),
-                $this->element('numFmt', ['val' => $format]),
-                $this->element('lvlText', ['val' => $text]),
-                $this->element('lvlJc', ['val' => 'left']),
-                $this->element('pPr', [], $this->element('ind', ['left' => '720', 'hanging' => '360'])),
+                $this->xml->createElement('start', ['val' => '1']),
+                $this->xml->createElement('numFmt', ['val' => $format]),
+                $this->xml->createElement('lvlText', ['val' => $text]),
+                $this->xml->createElement('lvlJc', ['val' => 'left']),
+                $this->xml->createElement(
+                    'pPr',
+                    [],
+                    $this->xml->createElement('ind', ['left' => '720', 'hanging' => '360']),
+                ),
             ),
         );
-        $this->xml->insertInOrder($this->root, $definition, ['numPicBullet', 'abstractNum']);
+        $this->xml->insertInOrder($this->root, $definition);
 
         return $id;
     }
@@ -113,15 +121,15 @@ final class Numbering
         $id = 1 + ($this->lastList === null
             ? max(0, $this->highestId('num', 'numId'))
             : (int) WordXml::attribute($this->lastList, 'numId'));
-        $list = $this->element(
+        $list = $this->xml->createElement(
             'num',
             ['numId' => (string) $id],
-            $this->element('abstractNumId', ['val' => (string) $definition]),
+            $this->xml->createElement('abstractNumId', ['val' => (string) $definition]),
             ...$overrides,
         );
 
         if ($this->lastList === null) {
-            $this->xml->insertInOrder($this->root, $list, ['numPicBullet', 'abstractNum', 'num']);
+            $this->xml->insertInOrder($this->root, $list);
             $this->name ??= $this->package->addPart('numbering', self::CONTENT_TYPE, self::RELATIONSHIP_TYPE);
         } else {
             $this->lastList->after($list);
@@ -140,13 +148,5 @@ final class Numbering
         );
 
         return max([-1, ...$ids]);
-    }
-
-    /**
-     * @param array<string, string> $attributes
-     */
-    private function element(string $name, array $attributes, Element ...$children): Element
-    {
-        return $this->xml->createElement($this->root, $name, $attributes, ...$children);
     }
 }

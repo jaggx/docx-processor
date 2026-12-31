@@ -104,7 +104,7 @@ final class Blocks
         $drawingId = $count > 1 ? $this->highestDrawingId() : 0;
 
         for ($number = 2; $number <= $count; $number++) {
-            $joint = $this->xml->createElement($closing, 'p');
+            $joint = $this->xml->createElement('p');
             $clone = array_map(static fn (Node $node): Node => $node->cloneNode(true), $content);
             $closing->before($joint, ...$clone);
             $drawingId = $this->makeUnique($clone, $drawingId);

@@ -68,21 +68,19 @@ final class Tables
     ): Element {
         $isHeader = $table->rows[0]->isHeader;
         $element = $this->xml->createElement(
-            $paragraph,
             'tbl',
             [],
-            $this->createTableProperties($paragraph, $table, $styleId, $isHeader),
-            $this->createGrid($paragraph, $table, $layout),
+            $this->createTableProperties($table, $styleId, $isHeader),
+            $this->createGrid($table, $layout),
         );
 
         foreach ($layout->rows as $index => $slots) {
             $row = $table->rows[$index];
             $isHeader = $isHeader && $row->isHeader;
             $element->append($this->xml->createElement(
-                $paragraph,
                 'tr',
                 [],
-                ...$this->createRowProperties($paragraph, $isHeader, $row->isSplittable),
+                ...$this->createRowProperties($isHeader, $row->isSplittable),
                 ...array_map(
                     fn (TableSlot $slot): Element => $this->createCell($paragraph, $place, $table, $layout, $slot),
                     $slots,
@@ -93,32 +91,28 @@ final class Tables
         return $element;
     }
 
-    private function createTableProperties(
-        Element $paragraph,
-        Table $table,
-        ?string $styleId,
-        bool $hasHeader,
-    ): Element {
-        $properties = $this->xml->createElement($paragraph, 'tblPr');
+    private function createTableProperties(Table $table, ?string $styleId, bool $hasHeader): Element
+    {
+        $properties = $this->xml->createElement('tblPr');
 
         if ($styleId !== null) {
-            $properties->append($this->xml->createElement($paragraph, 'tblStyle', ['val' => $styleId]));
+            $properties->append($this->xml->createElement('tblStyle', ['val' => $styleId]));
         }
 
-        $properties->append($this->createWidth($paragraph, 'tblW', $table->width->value, $table->width->isPercent));
+        $properties->append($this->createWidth('tblW', $table->width->value, $table->width->isPercent));
 
         if ($table->align !== null) {
-            $properties->append($this->createAlignment($paragraph, $table->align));
+            $properties->append($this->createAlignment($table->align));
         }
 
         $borders = self::borders($table->borders, $styleId === null ? Border::create() : null);
         $padding = self::padding($table->padding, $styleId === null ? Length::points(5.4) : null);
 
         $properties->append(
-            ...$this->createBorders($paragraph, 'tblBorders', $borders),
-            ...[$this->xml->createElement($paragraph, 'tblLayout', ['type' => 'fixed'])],
-            ...$this->createPadding($paragraph, 'tblCellMar', $padding),
-            ...[$this->xml->createElement($paragraph, 'tblLook', [
+            ...$this->createBorders('tblBorders', $borders),
+            ...[$this->xml->createElement('tblLayout', ['type' => 'fixed'])],
+            ...$this->createPadding('tblCellMar', $padding),
+            ...[$this->xml->createElement('tblLook', [
                 // Word 2007 only reads this sum of the attributes below.
                 'val' => $hasHeader ? '0420' : '0400',
                 'firstRow' => $hasHeader ? '1' : '0',
@@ -133,14 +127,14 @@ final class Tables
         return $properties;
     }
 
-    private function createGrid(Element $paragraph, Table $table, TableLayout $layout): Element
+    private function createGrid(Table $table, TableLayout $layout): Element
     {
-        $grid = $this->xml->createElement($paragraph, 'tblGrid');
+        $grid = $this->xml->createElement('tblGrid');
         $total = $table->width->isPercent ? self::NOMINAL_WIDTH : $table->width->value;
 
         for ($column = 0; $column < $layout->columnCount; $column++) {
             $width = (string) $layout->width($column, 1, $total);
-            $grid->append($this->xml->createElement($paragraph, 'gridCol', ['w' => $width]));
+            $grid->append($this->xml->createElement('gridCol', ['w' => $width]));
         }
 
         return $grid;
@@ -149,15 +143,14 @@ final class Tables
     /**
      * @return list<Element>
      */
-    private function createRowProperties(Element $paragraph, bool $isHeader, bool $isSplittable): array
+    private function createRowProperties(bool $isHeader, bool $isSplittable): array
     {
         $names = [...($isSplittable ? [] : ['cantSplit']), ...($isHeader ? ['tblHeader'] : [])];
 
         return $names === [] ? [] : [$this->xml->createElement(
-            $paragraph,
             'trPr',
             [],
-            ...array_map(fn (string $name): Element => $this->xml->createElement($paragraph, $name), $names),
+            ...array_map(fn (string $name): Element => $this->xml->createElement($name), $names),
         )];
     }
 
@@ -172,10 +165,9 @@ final class Tables
         $paragraphs = $slot->merge === 'continue' || $cell->paragraphs === [] ? [[]] : $cell->paragraphs;
 
         return $this->xml->createElement(
-            $paragraph,
             'tc',
             [],
-            $this->createCellProperties($paragraph, $table, $layout, $slot),
+            $this->createCellProperties($table, $layout, $slot),
             ...array_map(
                 fn (array $pieces): Element => $this->createParagraph($paragraph, $place, $pieces, $cell->align),
                 $paragraphs,
@@ -183,47 +175,41 @@ final class Tables
         );
     }
 
-    private function createCellProperties(
-        Element $paragraph,
-        Table $table,
-        TableLayout $layout,
-        TableSlot $slot,
-    ): Element {
+    private function createCellProperties(Table $table, TableLayout $layout, TableSlot $slot): Element
+    {
         $cell = $slot->cell;
         $total = $table->width->isPercent ? self::FULL_WIDTH : $table->width->value;
         $width = $layout->width($slot->column, $cell->columnSpan, $total);
         $properties = $this->xml->createElement(
-            $paragraph,
             'tcPr',
             [],
-            $this->createWidth($paragraph, 'tcW', $width, $table->width->isPercent),
+            $this->createWidth('tcW', $width, $table->width->isPercent),
         );
 
         if ($cell->columnSpan > 1) {
             $span = (string) $cell->columnSpan;
-            $properties->append($this->xml->createElement($paragraph, 'gridSpan', ['val' => $span]));
+            $properties->append($this->xml->createElement('gridSpan', ['val' => $span]));
         }
 
         if ($slot->merge !== null) {
-            $properties->append($this->xml->createElement($paragraph, 'vMerge', ['val' => $slot->merge]));
+            $properties->append($this->xml->createElement('vMerge', ['val' => $slot->merge]));
         }
 
         $borders = self::borders($cell->borders);
         unset($borders['insideH'], $borders['insideV']);
-        $properties->append(...$this->createBorders($paragraph, 'tcBorders', $borders));
+        $properties->append(...$this->createBorders('tcBorders', $borders));
 
         if ($cell->background !== null) {
             $properties->append($this->xml->createElement(
-                $paragraph,
                 'shd',
                 ['val' => 'clear', 'color' => 'auto', 'fill' => $cell->background],
             ));
         }
 
-        $properties->append(...$this->createPadding($paragraph, 'tcMar', self::padding($cell->padding)));
+        $properties->append(...$this->createPadding('tcMar', self::padding($cell->padding)));
 
         if ($cell->verticalAlign !== null) {
-            $properties->append($this->xml->createElement($paragraph, 'vAlign', ['val' => match ($cell->verticalAlign) {
+            $properties->append($this->xml->createElement('vAlign', ['val' => match ($cell->verticalAlign) {
                 VerticalAlign::Top => 'top',
                 VerticalAlign::Center => 'center',
                 VerticalAlign::Bottom => 'bottom',
@@ -238,14 +224,14 @@ final class Tables
      */
     private function createParagraph(Element $paragraph, Element $place, array $pieces, ?Align $align): Element
     {
-        $new = $this->xml->createElement($paragraph, 'p');
+        $new = $this->xml->createElement('p');
 
         foreach ($this->xml->elements('w:pPr/w:pStyle', $paragraph) as $style) {
-            $this->xml->properties($new, 'pPr')->append($style->cloneNode(true));
+            $this->xml->insertInOrder($this->xml->properties($new, 'pPr'), $style->cloneNode(true));
         }
 
         if ($align !== null) {
-            $this->xml->properties($new, 'pPr')->append($this->createAlignment($paragraph, $align));
+            $this->xml->insertInOrder($this->xml->properties($new, 'pPr'), $this->createAlignment($align));
         }
 
         $this->runs->fill($new, $place, $pieces);
@@ -253,18 +239,14 @@ final class Tables
         return $new;
     }
 
-    private function createWidth(Element $paragraph, string $name, int $width, bool $isPercent = false): Element
+    private function createWidth(string $name, int $width, bool $isPercent = false): Element
     {
-        return $this->xml->createElement(
-            $paragraph,
-            $name,
-            ['w' => (string) $width, 'type' => $isPercent ? 'pct' : 'dxa'],
-        );
+        return $this->xml->createElement($name, ['w' => (string) $width, 'type' => $isPercent ? 'pct' : 'dxa']);
     }
 
-    private function createAlignment(Element $paragraph, Align $align): Element
+    private function createAlignment(Align $align): Element
     {
-        return $this->xml->createElement($paragraph, 'jc', ['val' => match ($align) {
+        return $this->xml->createElement('jc', ['val' => match ($align) {
             Align::Left => 'left',
             Align::Center => 'center',
             Align::Right => 'right',
@@ -304,13 +286,12 @@ final class Tables
      * @param array<string, Border> $borders
      * @return list<Element> one element, or none without borders
      */
-    private function createBorders(Element $paragraph, string $name, array $borders): array
+    private function createBorders(string $name, array $borders): array
     {
         $sides = [];
 
         foreach ($borders as $side => $border) {
             $sides[] = $this->xml->createElement(
-                $paragraph,
                 $side,
                 $border->style === BorderStyle::None ? ['val' => 'nil'] : [
                     'val' => match ($border->style) {
@@ -326,21 +307,21 @@ final class Tables
             );
         }
 
-        return $sides === [] ? [] : [$this->xml->createElement($paragraph, $name, [], ...$sides)];
+        return $sides === [] ? [] : [$this->xml->createElement($name, [], ...$sides)];
     }
 
     /**
      * @param array<string, Length> $padding
      * @return list<Element> one element, or none without padding
      */
-    private function createPadding(Element $paragraph, string $name, array $padding): array
+    private function createPadding(string $name, array $padding): array
     {
         $sides = [];
 
         foreach ($padding as $side => $length) {
-            $sides[] = $this->createWidth($paragraph, $side, $length->value);
+            $sides[] = $this->createWidth($side, $length->value);
         }
 
-        return $sides === [] ? [] : [$this->xml->createElement($paragraph, $name, [], ...$sides)];
+        return $sides === [] ? [] : [$this->xml->createElement($name, [], ...$sides)];
     }
 }

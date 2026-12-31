@@ -14,9 +14,6 @@ use Dom\Element;
  */
 final class ParagraphSplitter
 {
-    /** The paragraph properties that come before w:pageBreakBefore. */
-    private const array BEFORE_PAGE_BREAK = ['pStyle', 'keepNext', 'keepLines'];
-
     /** Run content that does not need a paragraph of its own. */
     private const string INVISIBLE = 'self::w:rPr or self::w:lastRenderedPageBreak or self::w:commentReference';
 
@@ -69,11 +66,11 @@ final class ParagraphSplitter
         }
 
         foreach ($pageBreak as $element) {
-            $this->xml->insertInOrder($this->xml->properties($first, 'pPr'), $element, self::BEFORE_PAGE_BREAK);
+            $this->xml->insertInOrder($this->xml->properties($first, 'pPr'), $element);
         }
 
         foreach ($sectionBreak as $element) {
-            $this->xml->properties($last, 'pPr')->append($element);
+            $this->xml->insertInOrder($this->xml->properties($last, 'pPr'), $element);
         }
 
         foreach ($texts as $text) {
@@ -115,7 +112,7 @@ final class ParagraphSplitter
      */
     private function splitAt(Element $place, Element $paragraph): Element
     {
-        $after = $this->xml->createElement($paragraph, 'p');
+        $after = $this->xml->createElement('p');
         $after->append(...$this->copyProperties($paragraph));
         $child = $place;
         $rest = [];

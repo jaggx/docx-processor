@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Jaggx\DocxProcessor\Internal;
 
 use Dom\Element;
+use Dom\Node;
 use Dom\XMLDocument;
 use Dom\XPath;
 use Jaggx\DocxProcessor\Exception\InvalidTemplate;
+use LogicException;
 use Throwable;
 
 /**
@@ -26,10 +28,32 @@ final class WordXml
     /** The elements that make up the text of a container. The others are properties and range markup. */
     private const array BLOCK_LEVEL = ['p', 'tbl', 'sdt', 'customXml', 'altChunk'];
 
+    /** The children of an element, in the order the schema requires. */
+    private const array CHILD_ORDER = [
+        'pPr' => [
+            'pStyle', 'keepNext', 'keepLines', 'pageBreakBefore', 'framePr', 'widowControl', 'numPr',
+            'suppressLineNumbers', 'pBdr', 'shd', 'tabs', 'suppressAutoHyphens', 'kinsoku', 'wordWrap',
+            'overflowPunct', 'topLinePunct', 'autoSpaceDE', 'autoSpaceDN', 'bidi', 'adjustRightInd', 'snapToGrid',
+            'spacing', 'ind', 'contextualSpacing', 'mirrorIndents', 'suppressOverlap', 'jc', 'textDirection',
+            'textAlignment', 'textboxTightWrap', 'outlineLvl', 'divId', 'cnfStyle', 'rPr', 'sectPr', 'pPrChange',
+        ],
+        'rPr' => [
+            'rStyle', 'rFonts', 'b', 'bCs', 'i', 'iCs', 'caps', 'smallCaps', 'strike', 'dstrike', 'outline', 'shadow',
+            'emboss', 'imprint', 'noProof', 'snapToGrid', 'vanish', 'webHidden', 'color', 'spacing', 'w', 'kern',
+            'position', 'sz', 'szCs', 'highlight', 'u', 'effect', 'bdr', 'shd', 'fitText', 'vertAlign', 'rtl', 'cs',
+            'em', 'lang', 'eastAsianLayout', 'specVanish', 'oMath', 'rPrChange',
+        ],
+        'numbering' => ['numPicBullet', 'abstractNum', 'num', 'numIdMacAtCleanup'],
+    ];
+
     private readonly XPath $xpath;
+
+    /** The prefix of the root element, which new elements get too. */
+    private readonly ?string $prefix;
 
     private function __construct(private readonly XMLDocument $document)
     {
+        $this->prefix = $document->documentElement?->prefix;
         $this->xpath = new XPath($document);
         $this->xpath->registerNamespace('w', self::WORD_NAMESPACE);
         $this->xpath->registerNamespace('w14', self::WORD_2010_NAMESPACE);
@@ -77,13 +101,13 @@ final class WordXml
     /**
      * @param array<string, string> $attributes the values by name, without a prefix
      */
-    public function createElement(Element $sibling, string $name, array $attributes = [], Element ...$children): Element
+    public function createElement(string $name, array $attributes = [], Element ...$children): Element
     {
-        $prefix = $sibling->prefix === null ? '' : $sibling->prefix . ':';
+        $prefix = $this->prefix === null ? '' : $this->prefix . ':';
         $element = $this->document->createElementNS(self::WORD_NAMESPACE, $prefix . $name);
 
         foreach ($attributes as $attribute => $value) {
-            $element->setAttributeNS(self::WORD_NAMESPACE, ($sibling->prefix ?? 'w') . ':' . $attribute, $value);
+            $element->setAttributeNS(self::WORD_NAMESPACE, ($this->prefix ?? 'w') . ':' . $attribute, $value);
         }
 
         $element->append(...$children);
@@ -106,7 +130,7 @@ final class WordXml
         $properties = $this->elements('w:' . $name, $parent)[0] ?? null;
 
         if ($properties === null) {
-            $properties = $this->createElement($parent, $name);
+            $properties = $this->createElement($name);
             $parent->prepend($properties);
         }
 
@@ -114,12 +138,18 @@ final class WordXml
     }
 
     /**
-     * Inserts a child at the place that the schema requires.
-     *
-     * @param list<string> $earlier the names of the children that come before the new one
+     * Inserts a child at the place that the schema requires, after any others with the same name.
      */
-    public function insertInOrder(Element $parent, Element $child, array $earlier): void
+    public function insertInOrder(Element $parent, Node $child): void
     {
+        $order = self::CHILD_ORDER[$parent->localName] ?? [];
+        $position = $child instanceof Element ? array_search($child->localName, $order, true) : false;
+
+        if ($position === false) {
+            throw new LogicException("The place of $child->nodeName in $parent->nodeName is not known.");
+        }
+
+        $earlier = array_slice($order, 0, $position + 1);
         $next = $parent->firstElementChild;
 
         while ($next !== null && in_array($next->localName, $earlier, true)) {

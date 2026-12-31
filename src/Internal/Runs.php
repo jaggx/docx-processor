@@ -15,13 +15,6 @@ final class Runs
 {
     private const string XML_NAMESPACE = 'http://www.w3.org/XML/1998/namespace';
 
-    /** The run properties that come before the last one a TextPiece can set, in the order the schema requires. */
-    private const array PROPERTY_ORDER = [
-        'rStyle', 'rFonts', 'b', 'bCs', 'i', 'iCs', 'caps', 'smallCaps', 'strike', 'dstrike', 'outline', 'shadow',
-        'emboss', 'imprint', 'noProof', 'snapToGrid', 'vanish', 'webHidden', 'color', 'spacing', 'w', 'kern',
-        'position', 'sz', 'szCs', 'highlight', 'u',
-    ];
-
     public function __construct(private readonly WordXml $xml)
     {
     }
@@ -47,7 +40,7 @@ final class Runs
     {
         // The paragraph mark gives a bullet or number its formatting, and an empty paragraph its height.
         foreach ($this->xml->elements('w:rPr[*]', $run) as $format) {
-            $this->xml->properties($paragraph, 'pPr')->append($format->cloneNode(true));
+            $this->xml->insertInOrder($this->xml->properties($paragraph, 'pPr'), $format->cloneNode(true));
         }
 
         $this->xml->remove('w:pPr/w:rPr/w:rPrChange', $paragraph);
@@ -61,7 +54,7 @@ final class Runs
 
     public function copyWithoutContent(Element $run): Element
     {
-        $copy = $this->xml->createElement($run, 'r');
+        $copy = $this->xml->createElement('r');
 
         foreach ($this->xml->elements('w:rPr', $run) as $properties) {
             $copy->append($properties->cloneNode(true));
@@ -72,7 +65,7 @@ final class Runs
 
     public function appendText(Element $run): Element
     {
-        $element = $this->xml->createElement($run, 't');
+        $element = $this->xml->createElement('t');
         $run->append($element);
 
         return $element;
@@ -96,7 +89,7 @@ final class Runs
                 continue;
             }
 
-            $new = $this->xml->createElement($element, $isSeparator ? ($piece === "\t" ? 'tab' : 'br') : 't');
+            $new = $this->xml->createElement($isSeparator ? ($piece === "\t" ? 'tab' : 'br') : 't');
 
             if (!$isSeparator) {
                 $this->setContent($new, $piece);
@@ -148,9 +141,8 @@ final class Runs
 
         foreach ($values as $name => $value) {
             $this->xml->remove('w:' . $name, $properties);
-            $new = $this->xml->createElement($run, $name, $value === null ? [] : ['val' => $value]);
-            $earlier = array_slice(self::PROPERTY_ORDER, 0, (int) array_search($name, self::PROPERTY_ORDER, true));
-            $this->xml->insertInOrder($properties, $new, $earlier);
+            $new = $this->xml->createElement($name, $value === null ? [] : ['val' => $value]);
+            $this->xml->insertInOrder($properties, $new);
         }
     }
 }

@@ -14,11 +14,6 @@ use Dom\Element;
  */
 final class Lists
 {
-    /** The paragraph properties that come before w:numPr. */
-    private const array BEFORE_NUMBERING = [
-        'pStyle', 'keepNext', 'keepLines', 'pageBreakBefore', 'framePr', 'widowControl',
-    ];
-
     private readonly ParagraphSplitter $splitter;
 
     private readonly Runs $runs;
@@ -58,7 +53,7 @@ final class Lists
      */
     private function createItem(Element $paragraph, Element $place, array $pieces, int $numId): Element
     {
-        $item = $this->xml->createElement($paragraph, 'p');
+        $item = $this->xml->createElement('p');
 
         foreach ($this->xml->elements('w:pPr', $paragraph) as $properties) {
             $item->append($properties->cloneNode(true));
@@ -67,13 +62,12 @@ final class Lists
         $this->xml->remove('w:pPr/*[self::w:numPr or self::w:ind or self::w:rPr]', $item);
 
         $numbering = $this->xml->createElement(
-            $paragraph,
             'numPr',
             [],
-            $this->xml->createElement($paragraph, 'ilvl', ['val' => '0']),
-            $this->xml->createElement($paragraph, 'numId', ['val' => (string) $numId]),
+            $this->xml->createElement('ilvl', ['val' => '0']),
+            $this->xml->createElement('numId', ['val' => (string) $numId]),
         );
-        $this->xml->insertInOrder($this->xml->properties($item, 'pPr'), $numbering, self::BEFORE_NUMBERING);
+        $this->xml->insertInOrder($this->xml->properties($item, 'pPr'), $numbering);
         $this->runs->fill($item, $place, $pieces);
 
         return $item;
