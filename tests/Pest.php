@@ -245,7 +245,7 @@ function outline(string $body, Closure $edit): string
     $xml = editBody($body, $edit);
     $xml = (string) preg_replace('~<w:numPr>.*?<w:numId w:val="(\d+)"/></w:numPr>~', '[$1] ', $xml);
 
-    return strip_tags(str_replace(['<w:br/>', '</w:p>'], ['|', "\n"], $xml));
+    return strip_tags(str_replace(['<w:br/>', '<w:p/>', '</w:p>'], ['|', "\n", "\n"], $xml));
 }
 
 /**

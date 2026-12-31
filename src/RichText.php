@@ -8,15 +8,15 @@ use Jaggx\DocxProcessor\Exception\InvalidArgument;
 use Jaggx\DocxProcessor\Internal\TextPiece;
 
 /**
- * Text of which the pieces can have their own formatting.
+ * Text of which the pieces can have their own formatting, with breaks between them.
  */
 final class RichText
 {
     /**
      * @internal
-     * @var list<TextPiece>
+     * @var non-empty-list<list<TextPiece>> the pieces of each paragraph
      */
-    public private(set) array $pieces = [];
+    public private(set) array $paragraphs = [[]];
 
     private function __construct()
     {
@@ -44,7 +44,40 @@ final class RichText
         ?string $color = null,
         int|float|null $size = null,
     ): self {
-        $this->pieces[] = new TextPiece($text, $bold, $italic, $underline, $color, $size);
+        return $this->addPiece(TextPiece::create($text, $bold, $italic, $underline, $color, $size));
+    }
+
+    /**
+     * Continues on a new line of the same paragraph, like "\n" in the text.
+     */
+    public function addLineBreak(): self
+    {
+        return $this->addPiece(TextPiece::create("\n"));
+    }
+
+    /**
+     * Starts a new paragraph, like Enter in Word, with the paragraph formatting of the Placeholder.
+     *
+     * In a list, that is a new item with its own bullet or number.
+     */
+    public function addParagraphBreak(): self
+    {
+        $this->paragraphs[] = [];
+
+        return $this;
+    }
+
+    /**
+     * Continues the same paragraph at the top of the next page.
+     */
+    public function addPageBreak(): self
+    {
+        return $this->addPiece(TextPiece::pageBreak());
+    }
+
+    private function addPiece(TextPiece $piece): self
+    {
+        $this->paragraphs[array_key_last($this->paragraphs)][] = $piece;
 
         return $this;
     }

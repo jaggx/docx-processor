@@ -91,6 +91,7 @@ final class Template
      *
      * The value is literal text in the formatting of the Placeholder, which the pieces of a RichText can override.
      * "\n" becomes a line break and "\t" a tab.
+     * A paragraph break in a RichText splits the paragraph; the text around the Placeholder stays next to it.
      * A name that is not in the document is ignored, and so is the opening marker of a Block.
      */
     public function setText(string $name, string|RichText $value): self
@@ -107,10 +108,10 @@ final class Template
      */
     public function setMultipleText(array $values): self
     {
-        $pieces = array_map(TextPiece::listFrom(...), $values);
+        $paragraphs = array_map(TextPiece::paragraphsFrom(...), $values);
 
         foreach ($this->parts as $part) {
-            $part->setText($pieces);
+            $part->setText($paragraphs);
         }
 
         return $this;

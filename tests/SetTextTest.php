@@ -158,3 +158,8 @@ it('finds a main part that is only declared by its extension', function (): void
 
     expect(readPart(fill(docxWithParts(['[Content_Types].xml' => $types]), ['text' => 'X'])))->toContain('Only X,');
 });
+
+it('keeps a line end in the text of the template after a line break', function (): void {
+    expect(fillBody(paragraph("\${a}\n"), "1\n"))
+        ->toBe('<w:p><w:r><w:t xml:space="preserve">1</w:t><w:br/><w:t xml:space="preserve">' . "\n</w:t></w:r></w:p>");
+});

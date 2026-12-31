@@ -55,12 +55,15 @@ final class Part
     }
 
     /**
-     * @param array<list<TextPiece>> $values the pieces of each value, by name
+     * @param array<non-empty-list<list<TextPiece>>> $values the paragraphs of each value, by name
      */
     public function setText(array $values): void
     {
-        foreach ($this->fillableParagraphs($values) as $text) {
-            if ($text->replaceAll($values)) {
+        foreach ($this->fillableParagraphs($values) as $paragraph => $text) {
+            $breaks = $text->replaceAll($values);
+
+            if ($breaks !== null) {
+                $this->splitter->split($paragraph, $breaks);
                 $this->changed = true;
             }
         }

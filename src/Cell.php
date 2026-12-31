@@ -52,7 +52,7 @@ final readonly class Cell
         }
 
         return new self(
-            array_map(TextPiece::listFrom(...), is_array($text) ? array_values($text) : [$text]),
+            array_merge(...array_map(TextPiece::paragraphsFrom(...), is_array($text) ? array_values($text) : [$text])),
             $columnSpan,
             $rowSpan,
             $align,

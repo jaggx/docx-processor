@@ -11,7 +11,7 @@ Create Word documents from templates in PHP by filling in placeholders.
 Design the document in Word, write placeholders such as `${customer}` where the data should go, and fill them in from PHP. The layout and styling stay in the template, so you can change them without touching the code.
 
 - **Text:** replace placeholders in the body, headers and footers.
-- **Rich text:** set different style options for each piece of a value.
+- **Rich text:** set different style options for each piece of a value, and add line, paragraph and page breaks.
 - **Images:** put a PNG, JPEG or GIF in place of a placeholder.
 - **Lists:** put a bullet or numbered list in place of a placeholder.
 - **Tables:** put a table in place of a placeholder.
@@ -98,6 +98,32 @@ $document->setText(
 `setMultipleText()` accepts `RichText` values too.
 
 The options are `bold`, `italic`, `underline`, `color` (six hex digits) and `size` (in points). Anything you leave out follows the placeholder, and `false` turns bold, italic or underline off.
+
+Add breaks between the pieces:
+
+```php
+$document->setText(
+    'terms',
+    RichText::create()
+        ->add('Terms', bold: true)
+        ->addLineBreak()
+        ->add('Payment within 14 days.')
+        ->addParagraphBreak()
+        ->add('Delivery within a week.')
+        ->addPageBreak()
+        ->add('Signature'),
+);
+```
+
+| Method | Meaning |
+| --- | --- |
+| `addLineBreak()` | a new line in the same paragraph, like `"\n"` in the text (Shift+Enter in Word) |
+| `addParagraphBreak()` | a new paragraph with the paragraph formatting of the placeholder (Enter in Word) |
+| `addPageBreak()` | continues the same paragraph on the next page (Ctrl+Enter in Word) |
+
+Text next to the placeholder stays next to the value. In a list, or in a paragraph that has a bullet or number, every new paragraph gets its own bullet or number.
+
+Page breaks are meant for the text of the document. They are also accepted in table cells, headers and footers, but Word decides what to do with them there.
 
 ### Images
 

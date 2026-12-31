@@ -28,10 +28,12 @@ trait HasItems
 
     /**
      * Adds an item. In literal text, "\n" becomes a line break and "\t" a tab.
+     *
+     * A paragraph break in a RichText starts another item.
      */
     public function addItem(string|RichText $text): self
     {
-        $this->items[] = TextPiece::listFrom($text);
+        array_push($this->items, ...TextPiece::paragraphsFrom($text));
 
         return $this;
     }

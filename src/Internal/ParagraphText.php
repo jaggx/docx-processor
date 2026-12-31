@@ -57,22 +57,21 @@ final class ParagraphText
     /**
      * Replaces every Placeholder that has a value. The pieces start from the formatting of the run in which it starts.
      *
-     * @param array<list<TextPiece>> $values the pieces of each value, by name
-     * @return bool whether there was such a Placeholder
+     * @param array<non-empty-list<list<TextPiece>>> $values the paragraphs of each value, by name
+     * @return list<Element>|null the runs without content where a new paragraph must start, in the order of the
+     *     document, or null if there was no such Placeholder
      */
-    public function replaceAll(array $values): bool
+    public function replaceAll(array $values): ?array
     {
-        $isChanged = false;
+        $breaks = null;
 
         foreach ($this->placeholders() as [$name, $start, $end]) {
             if (isset($values[$name])) {
-                $pieces = array_filter($values[$name], static fn (TextPiece $piece): bool => $piece->text !== '');
-                $this->replace($start, $end, array_values($pieces));
-                $isChanged = true;
+                $breaks = [...$this->replace($start, $end, $values[$name]), ...$breaks ?? []];
             }
         }
 
-        return $isChanged;
+        return $breaks;
     }
 
     /**
@@ -87,7 +86,7 @@ final class ParagraphText
         foreach ($this->placeholders() as [$found, $start, $end]) {
             if ($found === $name) {
                 [$element, $before, $after] = $this->cut($start, $end);
-                $runs = [...$this->insertRuns($element, $before, [new TextPiece('')], $after), ...$runs];
+                $runs = [...$this->insertRuns($element, $before, [TextPiece::create('')], $after), ...$runs];
             }
         }
 
@@ -155,17 +154,37 @@ final class ParagraphText
     }
 
     /**
-     * @param list<TextPiece> $pieces none of them empty
+     * @param non-empty-list<list<TextPiece>> $paragraphs
+     * @return list<Element> the runs without content where a new paragraph must start
      */
-    private function replace(int $start, int $end, array $pieces): void
+    private function replace(int $start, int $end, array $paragraphs): array
     {
         [$element, $before, $after] = $this->cut($start, $end);
+        $pieces = [];
+        $breaks = [];
 
-        if (count($pieces) > 1 || ($pieces[0]->properties ?? []) !== []) {
-            $this->insertRuns($element, $before, $pieces, $after);
-        } else {
-            $this->runs->insert($element, $before, $pieces[0]->text ?? '', $after);
+        foreach ($paragraphs as $index => $paragraph) {
+            if ($index > 0) {
+                $breaks[count($pieces)] = true;
+                $pieces[] = TextPiece::create('');
+            }
+
+            foreach ($paragraph as $piece) {
+                if ($piece->text !== '') {
+                    $pieces[] = $piece;
+                }
+            }
         }
+
+        if ($breaks !== [] || count($pieces) > 1 || ($pieces[0]->properties ?? []) !== []) {
+            $runs = $this->insertRuns($element, $before, $pieces, $after);
+
+            return array_values(array_intersect_key($runs, $breaks));
+        }
+
+        $this->runs->insert($element, $before, $pieces[0]->text ?? '', $after);
+
+        return [];
     }
 
     /**

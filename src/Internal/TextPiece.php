@@ -14,24 +14,25 @@ use Jaggx\DocxProcessor\RichText;
  */
 final readonly class TextPiece
 {
-    /** Valid XML characters only, with "\n" for a line break and "\t" for a tab. */
-    public string $text;
-
-    /** @var array<string, string|null> the w:val of each run property, or null for none, by element name */
-    public array $properties;
+    /**
+     * @param string $text valid XML characters, with "\n" for a line break, "\t" for a tab and "\f" for a page break
+     * @param array<string, string|null> $properties the w:val of each run property, or null for none, by element name
+     */
+    private function __construct(public string $text, public array $properties = [])
+    {
+    }
 
     /**
      * @throws InvalidArgument if the colour or size is not possible
      */
-    public function __construct(
+    public static function create(
         string $text,
         ?bool $bold = null,
         ?bool $italic = null,
         ?bool $underline = null,
         ?string $color = null,
         int|float|null $size = null,
-    ) {
-        $this->text = self::clean($text);
+    ): self {
         $properties = [];
 
         // Complex scripts, such as Arabic and Hebrew, have their own properties: those that end with "Cs".
@@ -55,15 +56,20 @@ final readonly class TextPiece
             $properties['u'] = $underline ? 'single' : 'none';
         }
 
-        $this->properties = $properties;
+        return new self(self::clean($text), $properties);
+    }
+
+    public static function pageBreak(): self
+    {
+        return new self("\f");
     }
 
     /**
-     * @return list<self>
+     * @return non-empty-list<list<self>> the pieces of each paragraph
      */
-    public static function listFrom(string|RichText $text): array
+    public static function paragraphsFrom(string|RichText $text): array
     {
-        return is_string($text) ? [new self($text)] : $text->pieces;
+        return is_string($text) ? [[self::create($text)]] : $text->paragraphs;
     }
 
     private static function halfPoints(int|float $size): string

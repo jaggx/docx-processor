@@ -97,7 +97,7 @@ final class Images
         // Word wants the size from before the rotation, and swaps the sides itself.
         [$width, $height] = $file->isSideways() ? [$height, $width] : [$width, $height];
         $size = ['cx' => $width, 'cy' => $height];
-        $description = new TextPiece($image->description)->text;
+        $description = TextPiece::create($image->description)->text;
 
         $blip = $this->graphic('blip');
         $blip->setAttributeNS(WordXml::RELATIONSHIP_NAMESPACE, 'r:embed', $file->id);

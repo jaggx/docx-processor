@@ -7,7 +7,7 @@ namespace Jaggx\DocxProcessor\Internal;
 use Dom\Element;
 
 /**
- * Puts block content, such as a list or a table, in the place of Placeholders.
+ * Splits paragraphs, to start a new one or to put block content, such as a list or a table, in between.
  *
  * @internal
  */
@@ -24,6 +24,31 @@ final class ParagraphSplitter
     }
 
     /**
+     * Starts a new paragraph with the same formatting in the place of each of the runs.
+     *
+     * @param list<Element> $places runs in the paragraph without content, in the order of the document
+     */
+    public function split(Element $paragraph, array $places): void
+    {
+        if ($places === []) {
+            return;
+        }
+
+        [$pageBreak, $sectionBreak] = $this->prepare($paragraph);
+        $last = $paragraph;
+
+        foreach ($places as $place) {
+            $after = $this->splitAt($place, $last);
+            $this->removeWithEmptyParents($place, $last);
+            $last->after($after);
+            $last = $after;
+        }
+
+        $this->addProperties($paragraph, $pageBreak);
+        $this->addProperties($last, $sectionBreak);
+    }
+
+    /**
      * Splits the paragraph at each of the runs and puts new content in the place of the run.
      *
      * @param list<Element> $places runs in the paragraph without content, in the order of the document
@@ -35,15 +60,7 @@ final class ParagraphSplitter
             return false;
         }
 
-        // Tracked changes of the paragraph itself cannot be split.
-        $this->xml->remove('w:pPr/w:pPrChange', $paragraph);
-        $this->xml->remove(
-            'w:pPr/w:rPr/*[self::w:ins or self::w:del or self::w:moveFrom or self::w:moveTo]',
-            $paragraph,
-        );
-        $pageBreak = $this->xml->remove('w:pPr/w:pageBreakBefore', $paragraph);
-        $sectionBreak = $this->xml->remove('w:pPr/w:sectPr', $paragraph);
-
+        [$pageBreak, $sectionBreak] = $this->prepare($paragraph);
         $texts = [$paragraph];
         $inserted = [];
 
@@ -62,13 +79,8 @@ final class ParagraphSplitter
             $last = $lastText;
         }
 
-        foreach ($pageBreak as $element) {
-            $this->xml->insertInOrder($this->xml->properties($first, 'pPr'), $element);
-        }
-
-        foreach ($sectionBreak as $element) {
-            $this->xml->insertInOrder($this->xml->properties($last, 'pPr'), $element);
-        }
+        $this->addProperties($first, $pageBreak);
+        $this->addProperties($last, $sectionBreak);
 
         foreach ($texts as $text) {
             if (!$this->hasContent($text)) {
@@ -77,6 +89,36 @@ final class ParagraphSplitter
         }
 
         return true;
+    }
+
+    /**
+     * Removes the properties that must not be copied to every piece of the paragraph.
+     *
+     * @return array{list<Element>, list<Element>} the page break before the first piece and section break of the last
+     */
+    private function prepare(Element $paragraph): array
+    {
+        // Tracked changes of the paragraph itself cannot be split.
+        $this->xml->remove('w:pPr/w:pPrChange', $paragraph);
+        $this->xml->remove(
+            'w:pPr/w:rPr/*[self::w:ins or self::w:del or self::w:moveFrom or self::w:moveTo]',
+            $paragraph,
+        );
+
+        return [
+            $this->xml->remove('w:pPr/w:pageBreakBefore', $paragraph),
+            $this->xml->remove('w:pPr/w:sectPr', $paragraph),
+        ];
+    }
+
+    /**
+     * @param list<Element> $properties
+     */
+    private function addProperties(Element $paragraph, array $properties): void
+    {
+        foreach ($properties as $element) {
+            $this->xml->insertInOrder($this->xml->properties($paragraph, 'pPr'), $element);
+        }
     }
 
     /**

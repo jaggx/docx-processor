@@ -72,11 +72,11 @@ final class Runs
     }
 
     /**
-     * Puts the text in place of the content of a w:t, with elements for the line breaks and tabs in $value.
+     * Puts the text in place of the content of a w:t, with elements for the breaks and tabs in $value.
      */
     public function insert(Element $element, string $before, string $value, string $after): void
     {
-        $pieces = preg_split('/([\n\t])/', $value, flags: PREG_SPLIT_DELIM_CAPTURE) ?: [''];
+        $pieces = preg_split('/([\n\t\f])/', $value, flags: PREG_SPLIT_DELIM_CAPTURE) ?: [''];
         $pieces[0] = $before . $pieces[0];
         $pieces[count($pieces) - 1] .= $after;
 
@@ -89,7 +89,12 @@ final class Runs
                 continue;
             }
 
-            $new = $this->xml->createElement($isSeparator ? ($piece === "\t" ? 'tab' : 'br') : 't');
+            $new = match (true) {
+                !$isSeparator => $this->xml->createElement('t'),
+                $piece === "\t" => $this->xml->createElement('tab'),
+                $piece === "\f" => $this->xml->createElement('br', ['type' => 'page']),
+                default => $this->xml->createElement('br'),
+            };
 
             if (!$isSeparator) {
                 $this->setContent($new, $piece);
