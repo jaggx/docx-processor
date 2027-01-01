@@ -56,7 +56,7 @@ it('shows images in their size and upright', function (): void {
     $images = ['a' => Image::fromString(png(), width: Length::cm(4)), 'b' => $photo];
     $document = openInLibreOffice(save(Template::open($template)->setMultipleImages($images), $template));
     $sides = static fn (string $side): array => array_map(
-        static fn (string $length): float => round((float) $length, 1),
+        centimetres(...),
         textOf($document, "//drawing:frame/@svg:$side"),
     );
 
@@ -88,7 +88,7 @@ it('shows the layout of tables', function (): void {
         ->addRow(['6']);
     $document = openInLibreOffice(save(Template::open($template)->insertTable('a', $table), $template));
     $width = static fn (string $column): float
-        => round((float) styleOf($document, "//table:table-column[$column]", 'style:column-width'), 1);
+        => centimetres(styleOf($document, "//table:table-column[$column]", 'style:column-width'));
 
     expect(textOf($document, '//table:table-cell'))->toHaveCount(6)
         ->and(textOf($document, '//table:table-header-rows//text:p'))->toBe(['1', '2'])

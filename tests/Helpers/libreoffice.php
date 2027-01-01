@@ -79,3 +79,11 @@ function styleOf(XPath $document, string $query, string $property): string
 
     return textOf($document, "//style:style[@style:name = '$name']/*/@$property")[0] ?? '';
 }
+
+/**
+ * @param string $length as LibreOffice writes it: in inches or centimetres, depending on the locale
+ */
+function centimetres(string $length): float
+{
+    return round((float) $length * (str_ends_with($length, 'in') ? 2.54 : 1), 1);
+}
