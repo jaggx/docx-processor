@@ -6,7 +6,7 @@ use Jaggx\DocxProcessor\Content\Image;
 use Jaggx\DocxProcessor\Template;
 
 it('shrinks an image without a size to the space for text', function (string $body, array $expected): void {
-    expect(imageSizes(imageBody(Image::fromString(png(2000, 1000)), $body)))->toBe([$expected]);
+    expect(imageSizes(imageBody(Image::fromBytes(png(2000, 1000)), $body)))->toBe([$expected]);
 })->with(function (): array {
     $cell = static fn (string $properties, string $table = '', string $content = ''): string
         => '<w:tbl><w:tblPr>' . $table . '</w:tblPr><w:tblGrid/><w:tr><w:tc><w:tcPr>' . $properties . '</w:tcPr>'
@@ -61,7 +61,7 @@ it('shrinks an image without a size to the space for text', function (string $bo
 it('shrinks a high image to the height of the page', function (): void {
     $body = paragraph('${a}') . '<w:p><w:pPr>' . SECTION . '</w:sectPr></w:pPr></w:p>';
 
-    expect(imageSizes(imageBody(Image::fromString(png(500, 1000)), $body)))->toBe([[2000, 4000]]);
+    expect(imageSizes(imageBody(Image::fromBytes(png(500, 1000)), $body)))->toBe([[2000, 4000]]);
 });
 
 it('fits an image in a header to the narrowest section that has it', function (): void {
@@ -88,7 +88,7 @@ it('fits an image in a header to the narrowest section that has it', function ()
             numberingRelationship('header1.xml'),
         ),
     ]);
-    $output = save(Template::open($template)->setImage('a', Image::fromString(png(2000, 1000))), $template);
+    $output = save(Template::open($template)->setImage('a', Image::fromBytes(png(2000, 1000))), $template);
 
     expect(imageSizes(readPart($output, 'word/header1.xml')))->toBe([[7000, 3500]]);
 });
@@ -102,7 +102,7 @@ it('uses the indents and padding of the styles', function (): void {
     $body = '<w:tbl><w:tblPr/><w:tblGrid/><w:tr><w:tc><w:tcPr><w:tcW w:w="2500" w:type="dxa"/></w:tcPr>'
         . '<w:p><w:pPr><w:pStyle w:val="S"/></w:pPr><w:r><w:t>${a}</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p/>';
     $template = docxWithStyles($styles, ['word/document.xml' => readPart(docxWithBody($body))]);
-    $output = save(Template::open($template)->setImage('a', Image::fromString(png(2000, 1000))), $template);
+    $output = save(Template::open($template)->setImage('a', Image::fromBytes(png(2000, 1000))), $template);
 
     expect(imageSizes(readPart($output)))->toBe([[2000, 1000]]);
 });

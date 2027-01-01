@@ -102,7 +102,7 @@ it('scales a text box with the group that it is in', function (): void {
 
 it('uses the given size of an image in a text box', function (): void {
     $xml = imageBody(
-        Image::fromString(png(), width: Length::inches(4)),
+        Image::fromBytes(png(), width: Length::inches(4)),
         '<w:p>' . textBox(paragraph('${a}')) . '</w:p>',
     );
 

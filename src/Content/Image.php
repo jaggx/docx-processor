@@ -40,27 +40,27 @@ final readonly class Image
         ?Length $height = null,
         string $description = '',
     ): self {
-        $content = is_file($path) ? @file_get_contents($path) : false;
+        $bytes = is_file($path) ? @file_get_contents($path) : false;
 
-        if ($content === false) {
+        if ($bytes === false) {
             throw new InvalidArgument("The image \"$path\" does not exist or is not readable.");
         }
 
-        return self::fromString($content, $width, $height, $description);
+        return self::fromBytes($bytes, $width, $height, $description);
     }
 
     /**
-     * @param string $content the bytes of an image file
+     * @param string $bytes the bytes of an image file
      * @param string $description the alternative text, for people who cannot see the image
-     * @throws InvalidArgument if the content is not an image or the size is not possible
+     * @throws InvalidArgument if the bytes are not an image or the size is not possible
      */
-    public static function fromString(
-        string $content,
+    public static function fromBytes(
+        string $bytes,
         ?Length $width = null,
         ?Length $height = null,
         string $description = '',
     ): self {
-        $file = ImageFile::fromString($content);
+        $file = ImageFile::fromBytes($bytes);
 
         [$pixelWidth, $pixelHeight] = $file->uprightSize();
         $scaledWidth = $width ?? $height?->times($pixelWidth / $pixelHeight);
@@ -84,12 +84,12 @@ final readonly class Image
         ?Length $height = null,
         string $description = '',
     ): self {
-        $content = base64_decode((string) preg_replace('~^\s*data:[^,]*;base64,~i', '', $base64), true);
+        $bytes = base64_decode((string) preg_replace('~^\s*data:[^,]*;base64,~i', '', $base64), true);
 
-        if ($content === false) {
+        if ($bytes === false) {
             throw new InvalidArgument('The image is not valid base64.');
         }
 
-        return self::fromString($content, $width, $height, $description);
+        return self::fromBytes($bytes, $width, $height, $description);
     }
 }

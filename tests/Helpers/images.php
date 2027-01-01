@@ -48,7 +48,7 @@ function imageSizes(string $xml): array
  */
 function sizesInTextBoxes(string $body, int $width = 2000, int $height = 1000): array
 {
-    $xml = imageBody(Image::fromString(png($width, $height)), $body);
+    $xml = imageBody(Image::fromBytes(png($width, $height)), $body);
 
     return array_merge(...array_map(imageSizes(...), contents($xml, 'txbxContent')));
 }

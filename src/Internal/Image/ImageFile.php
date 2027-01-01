@@ -44,7 +44,7 @@ final readonly class ImageFile
     /**
      * @throws InvalidArgument if the content is not a PNG, JPEG or GIF image
      */
-    public static function fromString(string $content): self
+    public static function fromBytes(string $content): self
     {
         [$width, $height, $type] = @getimagesizefromstring($content) ?: [0, 0, 0];
         [$extension, $contentType] = self::FORMATS[$type] ?? [null, null];

@@ -53,7 +53,7 @@ it('shows the formatting and breaks of rich text', function (): void {
 it('shows images in their size and upright', function (): void {
     $template = docxWithBody(paragraph('${a}') . paragraph('${b}'));
     $photo = Image::fromFile(fixture('exif-orientation-examples/Landscape_6.jpg'), width: Length::cm(3));
-    $images = ['a' => Image::fromString(png(), width: Length::cm(4)), 'b' => $photo];
+    $images = ['a' => Image::fromBytes(png(), width: Length::cm(4)), 'b' => $photo];
     $document = openInLibreOffice(save(Template::open($template)->setMultipleImages($images), $template));
     $sides = static fn (string $side): array => array_map(
         centimetres(...),
@@ -105,7 +105,7 @@ it('shows every clone of a block with its images and lists', function (): void {
         paragraph('${b}') . paragraph('${name}') . paragraph('${logo}') . paragraph('${list}') . paragraph('${/b}'),
     );
     $document = Template::open($template)
-        ->setImage('logo', Image::fromString(png()))
+        ->setImage('logo', Image::fromBytes(png()))
         ->cloneBlock('b', 2, indexed: true)
         ->setMultipleText(['name#1' => 'A', 'name#2' => 'B'])
         ->insertNumberedList('list#1', ['C', 'D'])
@@ -120,7 +120,7 @@ it('shows the content of text boxes', function (string $fixture): void {
     $document = Template::open(fixture($fixture))
         ->cloneBlock('item', 2, indexed: true)
         ->setMultipleText(['customer' => 'Ada', 'name#1' => 'Coffee', 'name#2' => 'Tea'])
-        ->setImage('logo', Image::fromString(png()))
+        ->setImage('logo', Image::fromBytes(png()))
         ->insertBulletList('notes', ['Fragile', 'Keep dry'])
         ->insertTable('table', [['1', '2']]);
     $result = openInLibreOffice(save($document, fixture($fixture)));

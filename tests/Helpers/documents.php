@@ -98,3 +98,16 @@ function docxWithStyles(string $styles, array $parts = []): string
             . $styles . '</w:styles>',
     ] + $parts);
 }
+
+function bytesOf(string $path): string
+{
+    return (string) file_get_contents($path);
+}
+
+function asFile(string $bytes): string
+{
+    $path = temporaryDirectory() . '/out.docx';
+    file_put_contents($path, $bytes);
+
+    return $path;
+}

@@ -98,7 +98,7 @@ use Jaggx\DocxProcessor\Format\Length;
 $document->setImage('logo', Image::fromFile('logo.png', width: Length::cm(4), description: 'Acme logo'));
 ```
 
-`Image::fromString()` and `Image::fromBase64()` read an image from memory. Without a size, large images are made smaller to fit.
+`Image::fromBytes()` and `Image::fromBase64()` read an image from memory. Without a size, large images are made smaller to fit.
 
 ### Lists
 
@@ -182,6 +182,16 @@ If `${name}` does not suit your templates, choose other delimiters, and another 
 ```php
 // {{customer}}, and {{item}} ... {{end:item}} for a block
 Template::open('letter.docx', openingDelimiter: '{{', closingDelimiter: '}}', closingBlockPrefix: 'end:');
+```
+
+### Without files
+
+Use the bytes of a `.docx` file instead of a path, for example for a template in a database:
+
+```php
+$bytes = Template::fromBytes($template)
+    ->setText('customer', 'Ada')
+    ->toBytes();
 ```
 
 ### Names in the document

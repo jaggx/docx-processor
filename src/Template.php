@@ -18,6 +18,7 @@ use Jaggx\DocxProcessor\Internal\Document\InsertedContent;
 use Jaggx\DocxProcessor\Internal\Document\Part;
 use Jaggx\DocxProcessor\Internal\Document\Styles;
 use Jaggx\DocxProcessor\Internal\Document\WordXml;
+use Jaggx\DocxProcessor\Internal\Image\ImageFile;
 use Jaggx\DocxProcessor\Internal\Image\Images;
 use Jaggx\DocxProcessor\Internal\Image\Sections;
 use Jaggx\DocxProcessor\Internal\Image\TextArea;
@@ -64,22 +65,25 @@ final class Template
         string $closingBlockPrefix = '/',
     ): self {
         $syntax = new Syntax($openingDelimiter, $closingDelimiter, $closingBlockPrefix);
-        $package = Package::open($path);
-        $styles = Styles::open($package);
-        $mainXml = WordXml::fromString($package->read($package->mainPart));
-        $sections = new Sections($package, $mainXml);
-        $parts = [];
 
-        foreach ($package->partsOfType(self::EDITABLE_CONTENT_TYPES) as $name) {
-            $isMain = $name === $package->mainPart;
-            $xml = $isMain ? $mainXml : WordXml::fromString($package->read($name));
-            $textArea = $isMain
-                ? $sections->textAreaAt(...)
-                : static fn (): TextArea => $sections->textAreaOf($name);
-            $parts[$name] = new Part($xml, $syntax, new Images($xml, $styles, $textArea));
-        }
+        return self::from(Package::open($path), $syntax);
+    }
 
-        return new self($package, $parts, Numbering::open($package), $styles);
+    /**
+     * Opens a Template from the bytes of a .docx file, with the same delimiters and prefix as open().
+     *
+     * @throws InvalidArgument if the delimiters or the prefix are not possible
+     * @throws InvalidTemplate if the bytes are not a Transitional .docx, or cannot be put in a temporary file
+     */
+    public static function fromBytes(
+        string $bytes,
+        string $openingDelimiter = '${',
+        string $closingDelimiter = '}',
+        string $closingBlockPrefix = '/',
+    ): self {
+        $syntax = new Syntax($openingDelimiter, $closingDelimiter, $closingBlockPrefix);
+
+        return self::from(Package::fromBytes($bytes), $syntax);
     }
 
     /**
@@ -288,12 +292,51 @@ final class Template
      */
     public function saveAs(string $path): self
     {
+        $this->package->save($path, ...$this->changes());
+
+        return $this;
+    }
+
+    /**
+     * Returns the bytes of the .docx file that saveAs() would write.
+     *
+     * @throws CannotSaveDocument if the output cannot be put in a temporary file
+     */
+    public function toBytes(): string
+    {
+        return $this->package->toBytes(...$this->changes());
+    }
+
+    private static function from(Package $package, Syntax $syntax): self
+    {
+        $styles = Styles::open($package);
+        $mainXml = WordXml::fromString($package->read($package->mainPart));
+        $sections = new Sections($package, $mainXml);
+        $parts = [];
+
+        foreach ($package->partsOfType(self::EDITABLE_CONTENT_TYPES) as $name) {
+            $isMain = $name === $package->mainPart;
+            $xml = $isMain ? $mainXml : WordXml::fromString($package->read($name));
+            $textArea = $isMain
+                ? $sections->textAreaAt(...)
+                : static fn (): TextArea => $sections->textAreaOf($name);
+            $parts[$name] = new Part($xml, $syntax, new Images($xml, $styles, $textArea));
+        }
+
+        return new self($package, $parts, Numbering::open($package), $styles);
+    }
+
+    /**
+     * @return array{array<string, string>, array<string, array<string, ImageFile>>} the content of the changed parts,
+     *     and the images in them by relationship ID, both by the name of the part
+     */
+    private function changes(): array
+    {
         $changedParts = array_filter($this->parts, static fn (Part $part): bool => $part->changed);
         $files = array_map(static fn (Part $part): string => $part->toXml(), $changedParts);
         $images = array_map(static fn (Part $part): array => $part->images(), $changedParts);
-        $this->package->save($path, $files + $this->numbering->changedParts(), $images);
 
-        return $this;
+        return [$files + $this->numbering->changedParts(), $images];
     }
 
     /**

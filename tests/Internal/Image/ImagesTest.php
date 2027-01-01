@@ -14,7 +14,7 @@ it('stores an image once for each part that has it', function (): void {
         'word/document.xml' => $body,
     ]);
     $document = Template::open($template)
-        ->setImage('a', Image::fromString(png()))
+        ->setImage('a', Image::fromBytes(png()))
         ->setImage('b', Image::fromBase64(base64_encode(png())));
     $output = save($document, $template);
     $files = mediaFiles($output);
@@ -29,7 +29,7 @@ it('stores an image once for each part that has it', function (): void {
 
 it('connects the image to its relationship', function (): void {
     $template = docxWithBody(paragraph('${a}'));
-    $output = save(Template::open($template)->setImage('a', Image::fromString(png())), $template);
+    $output = save(Template::open($template)->setImage('a', Image::fromBytes(png())), $template);
     preg_match('~r:embed="([^"]+)"~', readPart($output), $match);
 
     expect(readPart($output, 'word/_rels/document.xml.rels'))->toContain('Id="' . ($match[1] ?? '?') . '"');
@@ -37,7 +37,7 @@ it('connects the image to its relationship', function (): void {
 
 it('keeps the image in the clones of a block', function (): void {
     $template = docxWithBody(paragraph('${b}') . paragraph('${a}') . paragraph('${/b}'));
-    $document = Template::open($template)->setImage('a', Image::fromString(png()))->cloneBlock('b', 3);
+    $document = Template::open($template)->setImage('a', Image::fromBytes(png()))->cloneBlock('b', 3);
     $output = save($document, $template);
     preg_match_all('~<wp:docPr id="(\d+)"~', readPart($output), $ids);
 
@@ -46,7 +46,7 @@ it('keeps the image in the clones of a block', function (): void {
 
 it('leaves out images that were removed again, also in a later save', function (): void {
     $template = docxWithBody(paragraph('${b}') . paragraph('${a}') . paragraph('${/b}') . paragraph('x'));
-    $document = Template::open($template)->setImage('a', Image::fromString(png()));
+    $document = Template::open($template)->setImage('a', Image::fromBytes(png()));
 
     expect(mediaFiles(save($document, $template)))->toHaveCount(1);
 
@@ -59,7 +59,7 @@ it('leaves out images that were removed again, also in a later save', function (
 
 it('adds an image to an output that already has it', function (): void {
     $template = docxWithBody(paragraph('${a} ${b}'));
-    $image = Image::fromString(png());
+    $image = Image::fromBytes(png());
     $first = save(Template::open($template)->setImage('a', $image), $template);
     $second = save(Template::open($first)->setImage('b', $image), $first);
 
@@ -72,7 +72,7 @@ it('can be combined with a list that adds a part', function (): void {
     $template = docxWithBody(paragraph('${a}') . paragraph('${b}'));
     $document = Template::open($template)
         ->insertBulletList('b', ['1'])
-        ->setImage('a', Image::fromString(png()));
+        ->setImage('a', Image::fromBytes(png()));
     $output = save($document, $template);
 
     expect(readPart($output, 'word/_rels/document.xml.rels'))
@@ -87,7 +87,7 @@ it('overrides a content type that the template has for the extension', function 
         '[Content_Types].xml' => (string) preg_replace('~<Default~', $default . '<Default', $types, 1),
         'word/document.xml' => readPart(docxWithBody(paragraph('${a}'))),
     ]);
-    $output = save(Template::open($template)->setImage('a', Image::fromString(png())), $template);
+    $output = save(Template::open($template)->setImage('a', Image::fromBytes(png())), $template);
 
     expect(readPart($output, '[Content_Types].xml'))
         ->toContain($default, 'PartName="/' . (mediaFiles($output)[0] ?? '?') . '" ContentType="image/png"');
@@ -100,7 +100,7 @@ it('makes an exact line spacing a minimum', function (string $properties, string
         . '</w:style>';
     $paragraph = '<w:p><w:pPr>' . $properties . '</w:pPr><w:r><w:t>${a}</w:t></w:r></w:p>';
     $template = docxWithStyles($styles, ['word/document.xml' => readPart(docxWithBody($paragraph))]);
-    $output = save(Template::open($template)->setImage('a', Image::fromString(png())), $template);
+    $output = save(Template::open($template)->setImage('a', Image::fromBytes(png())), $template);
 
     expect(contents(readPart($output), 'pPr'))->toBe([$expected]);
 })->with([

@@ -107,7 +107,7 @@ it('fills the text boxes of a real document', function (string $fixture): void {
     $document = Template::open(fixture($fixture))
         ->cloneBlock('item', 2, indexed: true)
         ->setMultipleText(['customer' => 'Ada', 'name#1' => 'Coffee', 'name#2' => 'Tea'])
-        ->setImage('logo', Image::fromString(png(400, 100)))
+        ->setImage('logo', Image::fromBytes(png(400, 100)))
         ->insertBulletList('notes', ['Fragile', 'Keep dry'])
         ->insertTable('table', [['1', '2']]);
     $xml = readPart(save($document, fixture($fixture)));

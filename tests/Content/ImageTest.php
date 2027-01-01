@@ -9,7 +9,7 @@ use Jaggx\DocxProcessor\Template;
 
 it('puts the image in the line, in every occurrence', function (): void {
     $xml = imageBody(
-        Image::fromString(png(), description: 'A "logo" <1>'),
+        Image::fromBytes(png(), description: 'A "logo" <1>'),
         '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>x ${a} y ${a}</w:t></w:r></w:p>',
     );
     $outline = strip_tags((string) preg_replace('~<w:drawing>.*?</w:drawing>~s', '[image]', $xml));
@@ -23,9 +23,9 @@ it('puts the image in the line, in every occurrence', function (): void {
 
 it('sets several images at once', function (): void {
     $images = [
-        'b' => Image::fromString(png(), description: 'B'),
-        'a' => Image::fromString(png(), description: 'A'),
-        'unknown' => Image::fromString(png()),
+        'b' => Image::fromBytes(png(), description: 'B'),
+        'a' => Image::fromBytes(png(), description: 'A'),
+        'unknown' => Image::fromBytes(png()),
     ];
     $xml = editBody(
         paragraph('${a} x ${b} ${a}') . paragraph('${b} ${c}'),
@@ -37,19 +37,19 @@ it('sets several images at once', function (): void {
 });
 
 it('leaves out an empty description', function (): void {
-    expect(imageBody(Image::fromString(png())))->not->toContain('descr');
+    expect(imageBody(Image::fromBytes(png())))->not->toContain('descr');
 });
 
 it('ignores a name that is not in the document or marks a block', function (): void {
     $template = docxWithBody(paragraph('${a}') . paragraph('x') . paragraph('${/a}'));
-    $image = Image::fromString(png());
+    $image = Image::fromBytes(png());
     $output = save(Template::open($template)->setImage('a', $image)->setImage('b', $image), $template);
 
     expect(file_get_contents($output))->toBe(file_get_contents($template));
 });
 
 it('sizes the image', function (?Length $width, ?Length $height, array $expected): void {
-    expect(imageSizes(imageBody(Image::fromString(png(96, 48), $width, $height))))->toBe([$expected]);
+    expect(imageSizes(imageBody(Image::fromBytes(png(96, 48), $width, $height))))->toBe([$expected]);
 })->with([
     'no size' => [null, null, [1440, 720]],
     'width' => [Length::inches(2), null, [2880, 1440]],
@@ -61,7 +61,7 @@ it('sizes the image', function (?Length $width, ?Length $height, array $expected
 it('reads files, strings, base64 and data URIs', function (): void {
     $path = temporaryDirectory() . '/image.txt';
     file_put_contents($path, png());
-    $image = Image::fromString(png());
+    $image = Image::fromBytes(png());
 
     expect(Image::fromFile($path))->toEqual($image)
         ->and(Image::fromBase64(chunk_split(base64_encode(png()))))->toEqual($image)
@@ -81,16 +81,16 @@ it('rejects what is not an image', function (Closure $create): void {
     'directory' => [static fn (): Image => Image::fromFile(__DIR__)],
     'URL' => [static fn (): Image => Image::fromFile('https://example.com/image.png')],
     'other file' => [static fn (): Image => Image::fromFile(__FILE__)],
-    'empty' => [static fn (): Image => Image::fromString('')],
-    'cut off' => [static fn (): Image => Image::fromString(substr(png(), 0, 12))],
-    'other format' => [static fn (): Image => Image::fromString('BM' . pack('VvvVVVVvv', 58, 0, 0, 54, 40, 1, 1, 1, 24)
+    'empty' => [static fn (): Image => Image::fromBytes('')],
+    'cut off' => [static fn (): Image => Image::fromBytes(substr(png(), 0, 12))],
+    'other format' => [static fn (): Image => Image::fromBytes('BM' . pack('VvvVVVVvv', 58, 0, 0, 54, 40, 1, 1, 1, 24)
         . str_repeat("\0", 28))],
     'invalid base64' => [static fn (): Image => Image::fromBase64('?')],
     'data URI without base64' => [static fn (): Image => Image::fromBase64('data:image/png,abc')],
 ]);
 
 it('rejects a size that is not possible', function (?Length $width, ?Length $height): void {
-    Image::fromString(png(), $width, $height);
+    Image::fromBytes(png(), $width, $height);
 })->with([
     'no width' => [Length::cm(0), null],
     'no height' => [Length::cm(1), Length::cm(0)],

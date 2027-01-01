@@ -35,7 +35,7 @@ final class Package
      * @param array<string, string> $types the content type of each part, by its name in the zip
      */
     private function __construct(
-        private readonly string $path,
+        private readonly string|TemporaryFile $source,
         private readonly ContentTypes $contentTypes,
         private readonly array $types,
         public readonly string $mainPart,
@@ -52,21 +52,18 @@ final class Package
             throw new InvalidTemplate("The template \"$path\" does not exist or is not readable.");
         }
 
-        $zip = self::openZip($path);
-        $xml = $zip->getFromName(self::CONTENT_TYPES_NAME);
+        return self::from($path);
+    }
 
-        if ($xml !== false) {
-            $contentTypes = ContentTypes::fromString($xml);
-            $types = self::types($zip, $contentTypes);
-            // The main part is not always word/document.xml.
-            $mainPart = array_search(self::MAIN_CONTENT_TYPE, $types, true);
-
-            if ($mainPart !== false) {
-                return new self($path, $contentTypes, $types, $mainPart);
-            }
-        }
-
-        throw self::notDocx($path);
+    /**
+     * @throws InvalidTemplate if the bytes are not a .docx or cannot be put in a temporary file
+     */
+    public static function fromBytes(string $bytes): self
+    {
+        return self::from(
+            TemporaryFile::create($bytes)
+                ?? throw new InvalidTemplate('The template could not be written to a temporary file.'),
+        );
     }
 
     /**
@@ -83,7 +80,7 @@ final class Package
      */
     public function read(string $name): string
     {
-        return (string) self::openZip($this->path)->getFromName($name);
+        return (string) self::openZip($this->source)->getFromName($name);
     }
 
     /**
@@ -143,21 +140,35 @@ final class Package
      */
     public function save(string $path, array $files, array $images = []): void
     {
-        if ($this->hasNewParts) {
-            $files[$this->relationshipsName($this->mainPart)] = $this->relationships->toString();
-            $files[self::CONTENT_TYPES_NAME] = $this->contentTypes->toString();
-        }
-
-        $files = $this->imageFiles(array_filter($images)) + $files;
-
         // Written next to the output, so that the rename stays on one filesystem and is atomic.
         $temporaryPath = $path . '.' . bin2hex(random_bytes(8)) . '.tmp';
 
-        if (!$this->write($temporaryPath, $files) || !@rename($temporaryPath, $path)) {
+        if (!$this->write($temporaryPath, $files, $images) || !@rename($temporaryPath, $path)) {
             @unlink($temporaryPath);
 
             throw new CannotSaveDocument("The document could not be saved to \"$path\".");
         }
+    }
+
+    /**
+     * Returns what save() would write.
+     *
+     * @param array<string, string> $files the content by name
+     * @param array<string, array<string, ImageFile>> $images the images by relationship ID, by the part that has them
+     * @throws CannotSaveDocument if the output cannot be put in a temporary file
+     */
+    public function toBytes(array $files, array $images = []): string
+    {
+        $file = TemporaryFile::create();
+        $bytes = $file !== null && $this->write($file->path(), $files, $images)
+            ? @file_get_contents($file->path())
+            : false;
+
+        if ($bytes === false) {
+            throw new CannotSaveDocument('The document could not be written to a temporary file.');
+        }
+
+        return $bytes;
     }
 
     /**
@@ -223,10 +234,18 @@ final class Package
 
     /**
      * @param array<string, string> $files
+     * @param array<string, array<string, ImageFile>> $images
      */
-    private function write(string $path, array $files): bool
+    private function write(string $path, array $files, array $images): bool
     {
-        if (!@copy($this->path, $path)) {
+        if ($this->hasNewParts) {
+            $files[$this->relationshipsName($this->mainPart)] = $this->relationships->toString();
+            $files[self::CONTENT_TYPES_NAME] = $this->contentTypes->toString();
+        }
+
+        $files = $this->imageFiles(array_filter($images)) + $files;
+
+        if (!@copy(self::path($this->source), $path)) {
             return false;
         }
 
@@ -249,20 +268,47 @@ final class Package
         return @$zip->close();
     }
 
-    private static function openZip(string $path): ZipArchive
+    private static function from(string|TemporaryFile $source): self
+    {
+        $zip = self::openZip($source);
+        $xml = $zip->getFromName(self::CONTENT_TYPES_NAME);
+
+        if ($xml !== false) {
+            $contentTypes = ContentTypes::fromString($xml);
+            $types = self::types($zip, $contentTypes);
+            // The main part is not always word/document.xml.
+            $mainPart = array_search(self::MAIN_CONTENT_TYPE, $types, true);
+
+            if ($mainPart !== false) {
+                return new self($source, $contentTypes, $types, $mainPart);
+            }
+        }
+
+        throw self::notDocx($source);
+    }
+
+    private static function path(string|TemporaryFile $source): string
+    {
+        return $source instanceof TemporaryFile ? $source->path() : $source;
+    }
+
+    private static function openZip(string|TemporaryFile $source): ZipArchive
     {
         $zip = new ZipArchive();
 
-        if ($zip->open($path, ZipArchive::RDONLY) !== true) {
-            throw self::notDocx($path);
+        // PHP warns about an empty file.
+        if (@$zip->open(self::path($source), ZipArchive::RDONLY) !== true) {
+            throw self::notDocx($source);
         }
 
         return $zip;
     }
 
-    private static function notDocx(string $path): InvalidTemplate
+    private static function notDocx(string|TemporaryFile $source): InvalidTemplate
     {
-        return new InvalidTemplate("The template \"$path\" is not a .docx file.");
+        $template = is_string($source) ? "The template \"$source\"" : 'The template';
+
+        return new InvalidTemplate("$template is not a .docx file.");
     }
 
     /**

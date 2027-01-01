@@ -11,7 +11,7 @@ it('puts a photo upright', function (
     array $expected,
     bool $isLittleEndian = false,
 ): void {
-    $xml = imageBody(Image::fromString(jpeg(96, 48, $orientation, $isLittleEndian), width: Length::inches(1)));
+    $xml = imageBody(Image::fromBytes(jpeg(96, 48, $orientation, $isLittleEndian), width: Length::inches(1)));
 
     expect($xml)->toContain("<a:xfrm$transform>")
         ->and(imageSizes($xml))->toBe([$expected]);
