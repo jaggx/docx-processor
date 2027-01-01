@@ -16,9 +16,6 @@ use Jaggx\DocxProcessor\Internal\Document\WordXml;
  */
 final class ParagraphText
 {
-    /** A name with an optional Clone index, for use in a regex with the u flag. */
-    private const string NAME_PATTERN = '[\p{L}\p{N}_.-]+(?:#\p{N}+)*';
-
     /** Run content that takes no space, so a Placeholder can continue after it. */
     private const array INVISIBLE = ['rPr', 'delText', 'lastRenderedPageBreak'];
 
@@ -38,8 +35,11 @@ final class ParagraphText
 
     private readonly Runs $runs;
 
-    public function __construct(private readonly WordXml $xml, Element $paragraph)
-    {
+    public function __construct(
+        private readonly WordXml $xml,
+        private readonly Syntax $syntax,
+        Element $paragraph,
+    ) {
         $this->runs = new Runs($xml);
         [$this->text, $this->textElements, $this->pageBreaks] = $this->read($paragraph);
     }
@@ -54,7 +54,7 @@ final class ParagraphText
         $names = [];
 
         foreach (explode(self::PAGE_BREAK, $this->text) as $segment => $text) {
-            if (preg_match('~^ *\$\{(/?)(' . self::NAME_PATTERN . ')\} *$~Du', $text, $match) === 1) {
+            if (preg_match($this->syntax->loneNamePattern, $text, $match) === 1) {
                 $names[$segment] = [$match[2], $match[1] !== ''];
             }
         }
@@ -152,9 +152,9 @@ final class ParagraphText
      */
     public function appendIndex(string $index): void
     {
-        preg_match_all('~\$\{/?' . self::NAME_PATTERN . '\K\}~u', $this->text, $braces, PREG_OFFSET_CAPTURE);
+        preg_match_all($this->syntax->nameEndPattern, $this->text, $ends, PREG_OFFSET_CAPTURE);
 
-        foreach (array_reverse($braces[0]) as [, $offset]) {
+        foreach (array_reverse($ends[0]) as [, $offset]) {
             $start = $this->startOf($offset);
             $element = $this->textElements[$start];
             $this->runs->setContent($element, substr_replace($element->textContent ?? '', $index, $offset - $start, 0));
@@ -167,8 +167,12 @@ final class ParagraphText
      */
     private function placeholders(): array
     {
-        $pattern = '~\$\{(' . self::NAME_PATTERN . ')\}~u';
-        preg_match_all($pattern, $this->text, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        preg_match_all(
+            $this->syntax->placeholderPattern,
+            $this->text,
+            $matches,
+            PREG_SET_ORDER | PREG_OFFSET_CAPTURE,
+        );
 
         $placeholders = array_map(
             static fn (array $match): array => [$match[1][0], $match[0][1], $match[0][1] + strlen($match[0][0])],

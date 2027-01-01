@@ -25,6 +25,7 @@ use Jaggx\DocxProcessor\Internal\Lists\ListContent;
 use Jaggx\DocxProcessor\Internal\Lists\Numbering;
 use Jaggx\DocxProcessor\Internal\Package\Package;
 use Jaggx\DocxProcessor\Internal\Table\TableContent;
+use Jaggx\DocxProcessor\Internal\Text\Syntax;
 use Jaggx\DocxProcessor\Internal\Text\TextPiece;
 
 final class Template
@@ -47,10 +48,22 @@ final class Template
     }
 
     /**
+     * Opens a Template, in which a Placeholder is a name between the delimiters.
+     *
+     * The closing marker of a Block has the prefix before its name, as in ${/name}.
+     * Delimiters cannot contain letters, digits, "_", ".", "-" or "#", and the prefix needs at least one other
+     * character.
+     *
+     * @throws InvalidArgument if the delimiters or the prefix are not possible
      * @throws InvalidTemplate if the file is missing, unreadable, broken or not a Transitional .docx
      */
-    public static function open(string $path): self
-    {
+    public static function open(
+        string $path,
+        string $openingDelimiter = '${',
+        string $closingDelimiter = '}',
+        string $closingBlockPrefix = '/',
+    ): self {
+        $syntax = new Syntax($openingDelimiter, $closingDelimiter, $closingBlockPrefix);
         $package = Package::open($path);
         $styles = Styles::open($package);
         $mainXml = WordXml::fromString($package->read($package->mainPart));
@@ -63,7 +76,7 @@ final class Template
             $textArea = $isMain
                 ? $sections->textAreaAt(...)
                 : static fn (): TextArea => $sections->textAreaOf($name);
-            $parts[$name] = new Part($xml, new Images($xml, $styles, $textArea));
+            $parts[$name] = new Part($xml, $syntax, new Images($xml, $styles, $textArea));
         }
 
         return new self($package, $parts, Numbering::open($package), $styles);

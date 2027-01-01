@@ -8,6 +8,7 @@ use Dom\Element;
 use Dom\Node;
 use Jaggx\DocxProcessor\Internal\Text\ParagraphSplitter;
 use Jaggx\DocxProcessor\Internal\Text\ParagraphText;
+use Jaggx\DocxProcessor\Internal\Text\Syntax;
 
 /**
  * @internal
@@ -19,7 +20,7 @@ final class Blocks
 
     private readonly ParagraphSplitter $splitter;
 
-    public function __construct(private readonly WordXml $xml)
+    public function __construct(private readonly WordXml $xml, private readonly Syntax $syntax)
     {
         $this->splitter = new ParagraphSplitter($xml);
     }
@@ -87,7 +88,7 @@ final class Blocks
 
         foreach ($paragraphs as $id => $paragraph) {
             sort($segments[$id]);
-            $places = new ParagraphText($this->xml, $paragraph)->separate($segments[$id]);
+            $places = new ParagraphText($this->xml, $this->syntax, $paragraph)->separate($segments[$id]);
             $this->splitter->split($paragraph, $places);
             $isSplit = $isSplit || $places !== [];
         }
@@ -103,7 +104,7 @@ final class Blocks
     private function find(?string $name = null): array
     {
         // Most documents have few Blocks or none, and this is much faster than reading every paragraph.
-        if ($this->xml->paragraphs('[contains(., "/")]') === []) {
+        if ($this->xml->paragraphs([$this->syntax->character, $this->syntax->closingBlockCharacter]) === []) {
             return [];
         }
 
@@ -138,8 +139,10 @@ final class Blocks
     {
         $markers = [];
 
-        foreach ($this->xml->paragraphs() as $paragraph) {
-            foreach (new ParagraphText($this->xml, $paragraph)->loneNames() as $segment => [$found, $isClosing]) {
+        foreach ($this->xml->paragraphs([$this->syntax->character]) as $paragraph) {
+            $names = new ParagraphText($this->xml, $this->syntax, $paragraph)->loneNames();
+
+            foreach ($names as $segment => [$found, $isClosing]) {
                 if ($name === null || $found === $name) {
                     $markers[] = [$paragraph, $segment, $found, $isClosing];
                 }
@@ -243,8 +246,12 @@ final class Blocks
     private function appendIndex(array $clone, string $index): void
     {
         foreach ($clone as $node) {
-            foreach ($node instanceof Element ? $this->xml->paragraphs(context: $node) : [] as $paragraph) {
-                new ParagraphText($this->xml, $paragraph)->appendIndex($index);
+            $paragraphs = $node instanceof Element
+                ? $this->xml->paragraphs([$this->syntax->character], $node)
+                : [];
+
+            foreach ($paragraphs as $paragraph) {
+                new ParagraphText($this->xml, $this->syntax, $paragraph)->appendIndex($index);
             }
         }
     }

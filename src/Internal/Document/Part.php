@@ -11,6 +11,7 @@ use Jaggx\DocxProcessor\Internal\Image\ImageFile;
 use Jaggx\DocxProcessor\Internal\Image\Images;
 use Jaggx\DocxProcessor\Internal\Text\ParagraphSplitter;
 use Jaggx\DocxProcessor\Internal\Text\ParagraphText;
+use Jaggx\DocxProcessor\Internal\Text\Syntax;
 use Jaggx\DocxProcessor\Internal\Text\TextPiece;
 
 /**
@@ -26,9 +27,12 @@ final class Part
 
     private readonly ParagraphSplitter $splitter;
 
-    public function __construct(private readonly WordXml $xml, private readonly Images $images)
-    {
-        $this->blocks = new Blocks($xml);
+    public function __construct(
+        private readonly WordXml $xml,
+        private readonly Syntax $syntax,
+        private readonly Images $images,
+    ) {
+        $this->blocks = new Blocks($xml, $syntax);
         $this->splitter = new ParagraphSplitter($xml);
     }
 
@@ -137,8 +141,8 @@ final class Part
 
         $openings = null;
 
-        foreach ($this->xml->paragraphs() as $paragraph) {
-            $text = new ParagraphText($this->xml, $paragraph);
+        foreach ($this->xml->paragraphs([$this->syntax->character]) as $paragraph) {
+            $text = new ParagraphText($this->xml, $this->syntax, $paragraph);
 
             foreach ($text->loneNames() as $segment => [$name, $isClosing]) {
                 // Finding the Blocks reads every paragraph, so it waits until one can have an opening marker.

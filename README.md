@@ -175,6 +175,15 @@ $document
     ]);
 ```
 
+### Custom delimiters
+
+If `${name}` does not suit your templates, choose other delimiters, and another prefix for the closing marker of a block:
+
+```php
+// {{customer}}, and {{item}} ... {{end:item}} for a block
+Template::open('letter.docx', openingDelimiter: '{{', closingDelimiter: '}}', closingBlockPrefix: 'end:');
+```
+
 ### Names in the document
 
 `placeholders()` and `blocks()` list the names that are still in the document, for example to check a template:

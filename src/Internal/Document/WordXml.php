@@ -227,14 +227,22 @@ final class WordXml
     }
 
     /**
-     * @return list<Element> the paragraphs, also in text boxes, that can contain a name
+     * Skips paragraphs that cannot contain a name, which is much faster than reading their runs.
+     *
+     * @param list<string> $characters
+     * @return list<Element> the paragraphs, also in text boxes, that contain all of these characters
      */
-    public function paragraphs(string $condition = '', ?Element $context = null): array
+    public function paragraphs(array $characters, ?Element $context = null): array
     {
-        // The condition only skips paragraphs that cannot match, which is much faster than reading their runs.
-        $path = 'descendant-or-self::w:p[contains(., "{")]' . $condition;
+        $conditions = array_map(
+            static fn (string $character): string => '[contains(., ' . XPath::quote($character) . ')]',
+            $characters,
+        );
 
-        return $this->elements($path, $context ?? $this->document->documentElement);
+        return $this->elements(
+            'descendant-or-self::w:p' . implode('', $conditions),
+            $context ?? $this->document->documentElement,
+        );
     }
 
     /**
