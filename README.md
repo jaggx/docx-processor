@@ -204,7 +204,7 @@ composer stan     # PHPStan
 composer test     # Pest
 ```
 
-The tests also check the documents they produce against the WordprocessingML schemas.
+The tests also check the documents they produce against the WordprocessingML schemas, and open some of them in LibreOffice if it is installed.
 
 ## License
 

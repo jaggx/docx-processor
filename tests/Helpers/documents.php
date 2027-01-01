@@ -8,7 +8,13 @@ function temporaryDirectory(): string
     mkdir($directory);
 
     register_shutdown_function(static function () use ($directory): void {
-        array_map(unlink(...), glob($directory . '/*.*') ?: []);
+        $files = new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS);
+
+        /** @var SplFileInfo $file */
+        foreach (new RecursiveIteratorIterator($files, RecursiveIteratorIterator::CHILD_FIRST) as $file) {
+            $file->isDir() && !$file->isLink() ? rmdir($file->getPathname()) : unlink($file->getPathname());
+        }
+
         rmdir($directory);
     });
 

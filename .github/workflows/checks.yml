@@ -25,6 +25,8 @@ jobs:
           extensions: dom, zip
           coverage: none
 
+      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends libreoffice-writer
+
       - run: composer validate --strict
 
       - run: composer install --prefer-dist --no-progress
