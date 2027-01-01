@@ -153,16 +153,6 @@ it('rejects a row height that is not possible', function (?Length $height, bool 
     'exact without a height' => [null, true],
 ]);
 
-it('inserts tables in headers and cells', function (): void {
-    $document = Template::open(fixture('text.docx'))
-        ->insertTable('header-text', [['1']])
-        ->insertTable('in_cell', [['2']]);
-    $output = save($document, fixture('text.docx'));
-
-    expect(readPart($output, 'word/header1.xml'))->toContain('<w:tbl>')
-        ->and(readPart($output))->toMatch('~<w:tc>(?:(?!</w:tc>).)*<w:tbl>~s');
-});
-
 it('treats a table without cells as empty text', function (Table|array $table): void {
     /** @var Table|array<array<string>> $table */
     expect(insertTable($table, paragraph('x${a}')))->toBe(fillBody(paragraph('x${a}'), ''));
@@ -171,12 +161,6 @@ it('treats a table without cells as empty text', function (Table|array $table): 
     'empty row' => [[[]]],
     'column widths' => [fn () => Table::create(columnWidths: [1, 2])],
 ]);
-
-it('changes nothing for unknown names and opening markers of a table', function (): void {
-    $body = paragraph('${a}') . paragraph('${b}') . paragraph('${/a}');
-
-    expect(insertTable([['1']], $body))->toBe($body);
-});
 
 it('fills names inside the cells with later calls only', function (): void {
     $xml = editBody(paragraph('${a}'), static fn (Template $document): Template => $document

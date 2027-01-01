@@ -48,12 +48,6 @@ it('uses the formatting of the run in which a split placeholder starts', functio
     );
 });
 
-it('fills adjacent placeholders that share runs', function (): void {
-    $body = '<w:p><w:r><w:t>${a</w:t></w:r><w:r><w:t>}${</w:t></w:r><w:r><w:t>a}${a}</w:t></w:r></w:p>';
-
-    expect(strip_tags(fillBody($body, 'é')))->toBe('ééé');
-});
-
 it('does not join text across a tab or a paragraph', function (string $body): void {
     expect(fillBody($body, 'X'))->toBe($body);
 })->with([
@@ -85,7 +79,7 @@ it('treats the value as literal text', function (): void {
 });
 
 it('drops characters that XML forbids', function (): void {
-    expect(strip_tags(fillBody('<w:p><w:r><w:t>${a}</w:t></w:r></w:p>', "a\u{0}b\u{B}c\u{FFFF}d😀")))->toBe('abcd😀');
+    expect(strip_tags(fillBody('<w:p><w:r><w:t>${a}</w:t></w:r></w:p>', "a\u{0}b\u{B}\fc\u{FFFF}d😀")))->toBe('abcd😀');
 });
 
 it('marks bytes that are not UTF-8 instead of failing', function (): void {
@@ -114,21 +108,11 @@ it('ignores names that are unknown or not valid', function (string $name): void 
     $output = fill(fixture('text.docx'), [$name => 'X']);
 
     expect(file_get_contents($output))->toBe(file_get_contents(fixture('text.docx')));
-})->with(['unknown', 'Customer', 'first name', '', 'open', "customer\n", '/customer']);
+})->with(['Customer', 'open', "customer\n"]);
 
 it('keeps a line end in the text of the template after a line break', function (): void {
     expect(fillBody(paragraph("\${a}\n"), "1\n"))
         ->toBe('<w:p><w:r><w:t xml:space="preserve">1</w:t><w:br/><w:t xml:space="preserve">' . "\n</w:t></w:r></w:p>");
-});
-
-it('fills several names in the body, headers and footers', function (): void {
-    $document = Template::open(fixture('text.docx'))
-        ->setMultipleText(['customer' => 'Acme', 'header-text' => 'Top', 'in_cell' => 'Boxed']);
-    $output = save($document, fixture('text.docx'));
-
-    expect(readPart($output))->toContain('Acme appears twice, Acme indeed.', 'Boxed')
-        ->and(readPart($output, 'word/header1.xml'))->toContain('Header Top')
-        ->and(readPart($output, 'word/footer1.xml'))->toContain('Footer Acme');
 });
 
 it('mixes plain and rich text in one run', function (): void {

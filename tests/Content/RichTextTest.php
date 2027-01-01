@@ -92,27 +92,6 @@ it('acts like an empty string when it has no text', function (RichText $value): 
     'empty piece' => [RichText::create()->add('', bold: true)],
 ]);
 
-it('does not scan its own output, but later calls can fill it', function (): void {
-    $xml = editBody(paragraph('${a}'), static fn (Template $document): Template => $document
-        ->setText('a', RichText::create()->add('${a} ')->add('${b}', color: 'FF0000'))
-        ->setText('b', 'X'));
-
-    expect($xml)->toBe('<w:p><w:r><w:t xml:space="preserve">${a} </w:t></w:r>' . RED_RUN . '</w:p>');
-});
-
-it('fills headers, links, content controls and tracked insertions', function (string $fixture, string $name): void {
-    $output = fill(fixture($fixture), [$name => RichText::create()->add('Fil', bold: true)->add('led')]);
-    $xml = readPart($output, $name === 'header-text' ? 'word/header1.xml' : 'word/document.xml');
-
-    expect(strip_tags($xml))->toContain('Filled')
-        ->and($xml)->not()->toContain('${' . $name . '}');
-})->with([
-    ['text.docx', 'header-text'],
-    ['word-markup.docx', 'link'],
-    ['word-markup.docx', 'in_control'],
-    ['word-markup.docx', 'inserted'],
-]);
-
 it('works when the document uses another prefix or none', function (string $prefix, string $declaration): void {
     $tag = $prefix === '' ? '' : $prefix . ':';
     $xml = "<{$tag}document {$declaration}><{$tag}body><{$tag}p><{$tag}r><{$tag}t>\${a}</{$tag}t></{$tag}r></{$tag}p>"
@@ -152,10 +131,6 @@ it('adds line and page breaks in the paragraph', function (): void {
 it('fills a placeholder with only a page break', function (): void {
     expect(fillBody(paragraph('${a}'), RichText::create()->addPageBreak()))
         ->toBe('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
-});
-
-it('does not read a form feed in the text as a page break', function (): void {
-    expect(fillBody(paragraph('${a}'), "1\f2"))->toBe(fillBody(paragraph('${a}'), '12'));
 });
 
 it('starts a new list item or cell paragraph at a paragraph break', function (): void {

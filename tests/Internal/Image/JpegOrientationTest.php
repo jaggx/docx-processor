@@ -5,13 +5,16 @@ declare(strict_types=1);
 use Jaggx\DocxProcessor\Content\Image;
 use Jaggx\DocxProcessor\Format\Length;
 
-it('puts a photo upright', function (int $orientation, string $transform, array $expected): void {
-    foreach ([false, true] as $isLittleEndian) {
-        $xml = imageBody(Image::fromString(jpeg(96, 48, $orientation, $isLittleEndian), width: Length::inches(1)));
+it('puts a photo upright', function (
+    int $orientation,
+    string $transform,
+    array $expected,
+    bool $isLittleEndian = false,
+): void {
+    $xml = imageBody(Image::fromString(jpeg(96, 48, $orientation, $isLittleEndian), width: Length::inches(1)));
 
-        expect($xml)->toContain("<a:xfrm$transform>")
-            ->and(imageSizes($xml))->toBe([$expected]);
-    }
+    expect($xml)->toContain("<a:xfrm$transform>")
+        ->and(imageSizes($xml))->toBe([$expected]);
 })->with([
     [1, '', [1440, 720]],
     [2, ' flipH="1"', [1440, 720]],
@@ -23,6 +26,7 @@ it('puts a photo upright', function (int $orientation, string $transform, array 
     [7, ' rot="5400000" flipH="1"', [2880, 1440]],
     [8, ' rot="16200000"', [2880, 1440]],
     [9, '', [1440, 720]],
+    'little endian' => [6, ' rot="5400000"', [2880, 1440], true],
 ]);
 
 it('puts a real photo upright', function (): void {

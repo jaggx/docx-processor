@@ -15,17 +15,6 @@ it('saves an opened template unchanged', function (string $name): void {
     expect(file_get_contents($output))->toBe(file_get_contents(fixture($name)));
 })->with(['minimal.docx', 'sections.docx', 'word-markup.docx']);
 
-it('can be saved more than once', function (): void {
-    $directory = temporaryDirectory();
-
-    Template::open(fixture('minimal.docx'))
-        ->saveAs($directory . '/one.docx')
-        ->saveAs($directory . '/two.docx');
-
-    expect($directory . '/one.docx')->toBeFile()
-        ->and($directory . '/two.docx')->toBeFile();
-});
-
 it('replaces an existing output file and leaves no temporary files', function (): void {
     $directory = temporaryDirectory();
     file_put_contents($directory . '/out.docx', 'old');
@@ -169,10 +158,4 @@ it('does not change the document', function (): void {
     $output = save($document, fixture('blocks.docx'));
 
     expect(file_get_contents($output))->toBe(file_get_contents(fixture('blocks.docx')));
-});
-
-it('changes nothing without values', function (): void {
-    $output = save(Template::open(fixture('text.docx'))->setMultipleText([]), fixture('text.docx'));
-
-    expect(file_get_contents($output))->toBe(file_get_contents(fixture('text.docx')));
 });

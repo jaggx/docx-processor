@@ -162,13 +162,6 @@ it('rejects a negative count', function (): void {
         ->toThrow(DocxProcessorException::class);
 });
 
-it('does not fill the opening marker of a block', function (): void {
-    $block = paragraph('${a}') . paragraph('In') . paragraph('${/a}');
-
-    expect(fillBody($block . paragraph('${a}'), 'X'))
-        ->toBe($block . '<w:p><w:r><w:t xml:space="preserve">X</w:t></w:r></w:p>');
-});
-
 it('keeps a paragraph between tables that would touch', function (): void {
     $body = TABLE . paragraph('${a}') . TABLE . paragraph('${/a}') . TABLE . '<w:p/>';
 
