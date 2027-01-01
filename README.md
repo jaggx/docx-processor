@@ -148,7 +148,7 @@ $document->insertMultipleTables(['prices' => $table, 'totals' => [['Total', '€
 
 ### Blocks
 
-A block is the content between two markers, each alone in its own paragraph, apart from page breaks:
+A block is the content between two markers, including any tables. Each marker is alone in its own paragraph, apart from page breaks:
 
 ```text
 ${item}
