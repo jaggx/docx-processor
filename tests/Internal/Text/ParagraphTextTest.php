@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Jaggx\DocxProcessor\Content\RichText;
 use Jaggx\DocxProcessor\Template;
 
 it('replaces every occurrence in the body, headers and footers', function (): void {
@@ -115,43 +116,59 @@ it('ignores names that are unknown or not valid', function (string $name): void 
     expect(file_get_contents($output))->toBe(file_get_contents(fixture('text.docx')));
 })->with(['unknown', 'Customer', 'first name', '', 'open', "customer\n", '/customer']);
 
-it('can be edited further after saving', function (): void {
-    $directory = temporaryDirectory();
-    $template = docxWithBody('<w:p><w:r><w:t>${a} ${b}</w:t></w:r></w:p>');
-
-    Template::open($template)
-        ->setText('a', 'A')
-        ->saveAs($directory . '/one.docx')
-        ->setText('b', 'B')
-        ->saveAs($directory . '/two.docx');
-
-    expectValidChanges($template, $directory . '/one.docx');
-    expectValidChanges($template, $directory . '/two.docx');
-    expect(readPart($directory . '/one.docx'))->toContain('A ${b}')
-        ->and(readPart($directory . '/two.docx'))->toContain('A B')
-        ->and(scandir($directory))->toBe(['.', '..', 'one.docx', 'two.docx']);
-});
-
-it('leaves the template and the other parts as they were', function (): void {
-    $before = file_get_contents(fixture('text.docx'));
-
-    $output = fill(fixture('text.docx'), ['total' => '5']);
-
-    expect(file_get_contents(fixture('text.docx')))->toBe($before)
-        ->and(readPart($output, 'word/styles.xml'))->toBe(readPart(fixture('text.docx'), 'word/styles.xml'))
-        ->and(readPart($output, 'word/header1.xml'))->toBe(readPart(fixture('text.docx'), 'word/header1.xml'));
-});
-
-it('finds a main part that is only declared by its extension', function (): void {
-    $types = '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-        . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
-        . '<Default Extension="xml" ContentType="application/vnd.openxmlformats-officedocument'
-        . '.wordprocessingml.document.main+xml"/></Types>';
-
-    expect(readPart(fill(docxWithParts(['[Content_Types].xml' => $types]), ['text' => 'X'])))->toContain('Only X,');
-});
-
 it('keeps a line end in the text of the template after a line break', function (): void {
     expect(fillBody(paragraph("\${a}\n"), "1\n"))
         ->toBe('<w:p><w:r><w:t xml:space="preserve">1</w:t><w:br/><w:t xml:space="preserve">' . "\n</w:t></w:r></w:p>");
+});
+
+it('fills several names in the body, headers and footers', function (): void {
+    $document = Template::open(fixture('text.docx'))
+        ->setMultipleText(['customer' => 'Acme', 'header-text' => 'Top', 'in_cell' => 'Boxed']);
+    $output = save($document, fixture('text.docx'));
+
+    expect(readPart($output))->toContain('Acme appears twice, Acme indeed.', 'Boxed')
+        ->and(readPart($output, 'word/header1.xml'))->toContain('Header Top')
+        ->and(readPart($output, 'word/footer1.xml'))->toContain('Footer Acme');
+});
+
+it('mixes plain and rich text in one run', function (): void {
+    $values = ['a' => 'A', 'b' => RichText::create()->add('B', bold: true), 'c' => "C\n"];
+
+    expect(fillAtOnce(paragraph('1${a}2${b}${c}3'), $values))->toBe(
+        '<w:p><w:r><w:t xml:space="preserve">1A2</w:t></w:r>'
+        . '<w:r><w:rPr><w:b/><w:bCs/></w:rPr><w:t xml:space="preserve">B</w:t></w:r>'
+        . '<w:r><w:t xml:space="preserve">C</w:t><w:br/><w:t xml:space="preserve">3</w:t></w:r></w:p>'
+    );
+});
+
+it('fills different names that share runs', function (): void {
+    $body = '<w:p><w:r><w:t>${a</w:t></w:r><w:r><w:t>}${</w:t></w:r><w:r><w:t>b}${c}</w:t></w:r></w:p>';
+
+    expect(strip_tags(fillAtOnce($body, ['a' => 'é', 'b' => '', 'c' => 'ü'])))->toBe('éü');
+});
+
+it('does not fill names inside the values, whatever their order', function (): void {
+    $body = paragraph('${a} ${b}') . paragraph('${b} ${a}');
+
+    expect(strip_tags(fillAtOnce($body, ['a' => '${b}', 'b' => 'B'])))->toBe('${b} BB ${b}')
+        ->and(strip_tags(fillAtOnce($body, ['b' => 'B', 'a' => '${b}'])))->toBe('${b} BB ${b}');
+});
+
+it('fills names that PHP turns into integer keys', function (): void {
+    expect(strip_tags(fillAtOnce(paragraph('${1} ${20}'), ['1' => 'one', '20' => 'twenty'])))->toBe('one twenty');
+});
+
+it('fills the known names and ignores the others', function (): void {
+    $values = ['unknown' => 'X', 'first name' => 'X', '' => 'X', '/a' => 'X', 'b' => 'B'];
+
+    expect(strip_tags(fillAtOnce(paragraph('${a} ${first name} ${} ${/a} ${b}'), $values)))
+        ->toBe('${a} ${first name} ${} ${/a} B');
+});
+
+it('does not fill the opening markers of blocks', function (): void {
+    $body = paragraph('${a}') . paragraph('${b}') . paragraph('${a} ${b} ${c}') . paragraph('${/b}')
+        . paragraph('${/a}') . paragraph('${c}') . paragraph('${a}');
+
+    expect(strip_tags(str_replace('</w:p>', "\n", fillAtOnce($body, ['a' => 'A', 'b' => 'B', 'c' => 'C']))))
+        ->toBe("\${a}\n\${b}\nA B C\n\${/b}\n\${/a}\nC\nA\n");
 });

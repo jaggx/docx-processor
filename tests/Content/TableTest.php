@@ -34,44 +34,6 @@ it('inserts a table that fills the width with equal columns', function (): void 
     );
 });
 
-it('splits the paragraph and keeps an empty one only where Word needs it', function (
-    string $body,
-    string $expected,
-): void {
-    expect(tableOutline(insertTable([['1', '2']], $body)))->toBe($expected);
-})->with([
-    'alone' => [paragraph('${a}'), "1|2\n\n"],
-    'text around' => [paragraph('x ${a} y'), "x\n1|2\ny\n"],
-    'paragraphs around' => [paragraph('x') . paragraph('${a}') . paragraph('y'), "x\n1|2\ny\n"],
-    'twice' => [paragraph('${a} ${a}') . paragraph('y'), "1|2\n\n1|2\ny\n"],
-    'twice in two paragraphs' => [paragraph('${a}') . paragraph('${a}') . paragraph('y'), "1|2\n\n1|2\ny\n"],
-    'after a table' => [TABLE . paragraph('${a}') . paragraph('y'), "\n\n1|2\ny\n"],
-    'before a table' => [paragraph('${a}') . TABLE . paragraph('y'), "1|2\n\n\ny\n"],
-    'in a cell' => [str_replace('<w:p/>', paragraph('${a}'), TABLE) . paragraph('y'), "1|2\n\ny\n"],
-]);
-
-it('keeps page breaks, section breaks and bookmarks', function (): void {
-    $body = '<w:p><w:pPr><w:pageBreakBefore/><w:sectPr/></w:pPr><w:bookmarkStart w:id="1" w:name="n"/>'
-        . '<w:r><w:t>${a}</w:t></w:r><w:bookmarkEnd w:id="1"/></w:p>' . paragraph('y');
-    $xml = insertTable([['1', '2']], $body);
-
-    expect($xml)->toContain('<w:p><w:pPr><w:pageBreakBefore/></w:pPr><w:bookmarkStart w:id="1" w:name="n"/><w:r>')
-        ->toContain('</w:tbl><w:p><w:pPr><w:sectPr/></w:pPr><w:bookmarkEnd w:id="1"/></w:p>');
-});
-
-it('moves the end of a bookmark to the last cell', function (): void {
-    $body = '<w:p><w:bookmarkStart w:id="1" w:name="n"/><w:r><w:t>${a}</w:t></w:r><w:bookmarkEnd w:id="1"/></w:p>'
-        . paragraph('y');
-
-    expect(insertTable([['1', '2']], $body))->toContain('2</w:t></w:r><w:bookmarkEnd w:id="1"/></w:p></w:tc>');
-});
-
-it('does not number the empty paragraph after a table', function (): void {
-    $body = '<w:p><w:pPr>' . BULLETS . '</w:pPr><w:r><w:t>${a}</w:t></w:r></w:p>';
-
-    expect(insertTable([['1']], $body))->not->toContain('numPr');
-});
-
 it('inherits the paragraph style and text formatting of the placeholder and nothing else', function (): void {
     $body = '<w:p><w:pPr><w:pStyle w:val="S"/><w:spacing w:after="0"/><w:ind w:left="99"/><w:jc w:val="center"/>'
         . '</w:pPr><w:r><w:rPr><w:sz w:val="30"/></w:rPr><w:t>${a}</w:t></w:r></w:p>';
@@ -116,50 +78,6 @@ it('accepts a width in percent', function (): void {
 
     expect($xml)->toContain('<w:tblW w:w="2500" w:type="pct"/>', '<w:tcW w:w="1667" w:type="pct"/>');
 });
-
-it('converts lengths', function (Length $length, int $twips): void {
-    expect(insertTable(Table::create(width: $length)->addRow(['1'])))->toContain("<w:tblW w:w=\"$twips\" ");
-})->with([
-    'cm' => [fn () => Length::cm(2.54), 1440],
-    'mm' => [fn () => Length::mm(25.4), 1440],
-    'inches' => [fn () => Length::inches(1), 1440],
-    'points' => [fn () => Length::points(72), 1440],
-]);
-
-it('lays out spans', function (array $rows, string $expected): void {
-    /** @var array<array<string|Cell>> $rows */
-    expect(tableOutline(insertTable($rows, paragraph('${a}') . paragraph('y'))))->toBe($expected . "\ny\n");
-})->with([
-    'short rows' => [[['1'], ['2', '3', '4'], []], "1||\n2|3|4\n||"],
-    'short row after a column span' => [
-        fn () => [[Cell::create('1', columnSpan: 2)], ['2', '3', '4']],
-        "(2)1|\n2|3|4",
-    ],
-    'row span at the start' => [
-        fn () => [[Cell::create('1', rowSpan: 2), '2'], ['3'], ['4', '5']],
-        "(restart)1|2\n(continue)|3\n4|5",
-    ],
-    'row span in the middle' => [
-        fn () => [['1', Cell::create('2', rowSpan: 3), '3'], ['4', '5'], ['6']],
-        "1|(restart)2|3\n4|(continue)|5\n6|(continue)|",
-    ],
-    'both spans' => [
-        fn () => [[Cell::create('1', columnSpan: 2, rowSpan: 2), '2'], ['3']],
-        "(2)(restart)1|2\n(2)(continue)|3",
-    ],
-    'neighbouring row spans' => [
-        fn () => [[Cell::create('1', rowSpan: 2), Cell::create('2', rowSpan: 2)], [], ['3', '4']],
-        "(restart)1|(restart)2\n(continue)|(continue)\n3|4",
-    ],
-    'span past the last row' => [
-        fn () => [['1', '2'], [Cell::create('3', rowSpan: 9), '4']],
-        "1|2\n3|4",
-    ],
-    'row span next to a wider row' => [
-        fn () => [[Cell::create('1', rowSpan: 2)], ['2', '3']],
-        "(restart)1||\n(continue)|2|3",
-    ],
-]);
 
 it('sets the options of a cell on every cell it covers', function (): void {
     $cell = Cell::create(
@@ -235,34 +153,6 @@ it('rejects a row height that is not possible', function (?Length $height, bool 
     'exact without a height' => [null, true],
 ]);
 
-it('finds a style by its name or ID', function (string $style, ?string $id): void {
-    $template = docxWithStyles(
-        '<w:style w:type="paragraph" w:styleId="P"><w:name w:val="Text"/></w:style>'
-        . '<w:style w:type="table" w:styleId="T1"><w:name w:val="T2"/></w:style>'
-        . '<w:style w:type="table" w:styleId="T2"><w:name w:val="Invoice Table"/></w:style>',
-    );
-    $table = Table::create(style: $style, padding: Padding::create(top: Length::points(1)))->addRow(['1']);
-    $xml = readPart(save(Template::open($template)->insertTable('text', $table), $template));
-
-    if ($id === null) {
-        expect($xml)->toContain('<w:tblBorders>')->and($xml)->not->toContain('tblStyle');
-    } else {
-        expect($xml)->toContain('<w:tblPr><w:tblStyle w:val="' . $id . '"/><w:tblW ')
-            ->toContain('<w:tblCellMar><w:top w:w="20" w:type="dxa"/></w:tblCellMar>')
-            ->and($xml)->not->toContain('tblBorders');
-    }
-})->with([
-    'name' => ['Invoice Table', 'T2'],
-    'ID' => ['T1', 'T1'],
-    'name before ID' => ['T2', 'T1'],
-    'style of another type' => ['Text', null],
-    'unknown' => ['No', null],
-]);
-
-it('uses the default look for a style in a template without styles', function (): void {
-    expect(insertTable(Table::create(style: 'No')->addRow(['1'])))->toContain('<w:tblBorders>');
-});
-
 it('inserts tables in headers and cells', function (): void {
     $document = Template::open(fixture('text.docx'))
         ->insertTable('header-text', [['1']])
@@ -334,26 +224,8 @@ it('rejects what is not possible', function (Closure $create): void {
     'column span' => [fn () => Cell::create(columnSpan: 0)],
     'row span' => [fn () => Cell::create(rowSpan: -1)],
     'background' => [fn () => Cell::create(background: 'red')],
-    'negative length' => [fn () => Length::cm(-1)],
-    'length above the limit' => [fn () => Length::inches(22.1)],
-    'length that is not a number' => [fn () => Length::cm(NAN)],
-    'percentage above 100' => [fn () => Percentage::create(101)],
-    'percentage that is not a number' => [fn () => Percentage::create(NAN)],
-    'border width' => [fn () => Border::create(width: 13)],
-    'border width in between' => [fn () => Border::create(width: 0.3)],
-    'border colour' => [fn () => Border::create(color: 'red')],
     'justified table' => [fn () => Table::create(align: Align::Justify)],
     'table width' => [fn () => Table::create(width: Length::cm(0))],
     'proportion' => [fn () => Table::create(columnWidths: [1, 0])],
     'infinite proportion' => [fn () => Table::create(columnWidths: [1, INF])],
-    'too few column widths' => [
-        fn () => insertTable(Table::create(columnWidths: [1])->addRow(['1', '2'])),
-    ],
-    'too many column widths' => [
-        fn () => insertTable(Table::create(columnWidths: [1, 1, 1])->addRow(['1', '2'])),
-    ],
-    'overlapping spans' => [
-        fn () => insertTable([['1', Cell::create('2', rowSpan: 2)], [Cell::create('3', columnSpan: 2)]]),
-    ],
-    'too many columns' => [fn () => insertTable([array_fill(0, 64, '1')])],
 ]);

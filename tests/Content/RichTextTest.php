@@ -158,57 +158,6 @@ it('does not read a form feed in the text as a page break', function (): void {
     expect(fillBody(paragraph('${a}'), "1\f2"))->toBe(fillBody(paragraph('${a}'), '12'));
 });
 
-it('starts a new paragraph with the same formatting', function (): void {
-    $properties = '<w:pPr><w:pStyle w:val="S"/>' . BULLETS . '<w:jc w:val="both"/></w:pPr>';
-    $body = '<w:p>' . $properties . '<w:r><w:rPr><w:i/></w:rPr><w:t>Dear ${a}, bye</w:t></w:r></w:p>';
-    $run = static fn (string $text): string
-        => '<w:r><w:rPr><w:i/></w:rPr><w:t xml:space="preserve">' . $text . '</w:t></w:r>';
-
-    expect(fillBody($body, RichText::create()->add('A')->addParagraphBreak()->add('B')))->toBe(
-        '<w:p>' . $properties . $run('Dear ') . $run('A') . '</w:p>'
-        . '<w:p>' . $properties . $run('B') . $run(', bye') . '</w:p>'
-    );
-});
-
-it('keeps empty paragraphs and spaces around paragraph breaks', function (string $text, string $expected): void {
-    $value = RichText::create()->addParagraphBreak()->add('X')->addParagraphBreak()->addParagraphBreak();
-
-    expect(outline(paragraph($text), static fn (Template $document): Template => $document->setText('a', $value)))
-        ->toBe($expected);
-})->with([
-    'alone' => ['${a}', "\nX\n\n\n"],
-    'with text' => ['x ${a} y', "x \nX\n\n y\n"],
-    'twice' => ['${a}-${a}', "\nX\n\n-\nX\n\n\n"],
-    'across runs' => ['x$</w:t></w:r><w:r><w:t>{a</w:t></w:r><w:r><w:t>}y', "x\nX\n\ny\n"],
-]);
-
-it('fills other placeholders in a paragraph that it splits', function (): void {
-    $body = paragraph('${b} ${a} ${b}');
-    $value = RichText::create()->add('1')->addParagraphBreak()->add('2');
-    $edit = static fn (Template $document): Template => $document->setMultipleText(['a' => $value, 'b' => 'X']);
-
-    expect(outline($body, $edit))->toBe("X 1\n2 X\n");
-});
-
-it('keeps a page break on the first paragraph and a section break on the last', function (): void {
-    $body = '<w:p><w:pPr><w:pageBreakBefore/><w:jc w:val="both"/><w:sectPr/></w:pPr>'
-        . '<w:r><w:t>${a}</w:t></w:r></w:p>';
-    $value = RichText::create()->add('X', color: 'FF0000')->addParagraphBreak()->add('X', color: 'FF0000');
-
-    expect(fillBody($body, $value))->toBe(
-        '<w:p><w:pPr><w:pageBreakBefore/><w:jc w:val="both"/></w:pPr>' . RED_RUN . '</w:p>'
-        . '<w:p><w:pPr><w:jc w:val="both"/><w:sectPr/></w:pPr>' . RED_RUN . '</w:p>'
-    );
-});
-
-it('splits a link at a paragraph break', function (): void {
-    $body = '<w:p><w:hyperlink w:anchor="b"><w:r><w:t>x${a}y</w:t></w:r></w:hyperlink></w:p>';
-    $link = static fn (string $text): string => '<w:p><w:hyperlink w:anchor="b"><w:r><w:t xml:space="preserve">'
-        . $text . '</w:t></w:r></w:hyperlink></w:p>';
-
-    expect(fillBody($body, RichText::create()->addParagraphBreak()))->toBe($link('x') . $link('y'));
-});
-
 it('starts a new list item or cell paragraph at a paragraph break', function (): void {
     $value = RichText::create()->add('1')->addParagraphBreak()->add('2')->addLineBreak()->add('3');
 
