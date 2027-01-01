@@ -19,7 +19,6 @@ use Jaggx\DocxProcessor\Internal\Lists\ListContent;
 use Jaggx\DocxProcessor\Internal\Lists\Numbering;
 use Jaggx\DocxProcessor\Internal\Package\Package;
 use Jaggx\DocxProcessor\Internal\Table\TableContent;
-use Jaggx\DocxProcessor\Internal\Table\TableLayout;
 use Jaggx\DocxProcessor\Internal\Text\TextPiece;
 use Jaggx\DocxProcessor\Table\Cell;
 use Jaggx\DocxProcessor\Table\Table;
@@ -167,7 +166,10 @@ final class Template
      */
     public function insertMultipleLists(array $lists): self
     {
-        return $this->insert(array_map($this->listContent(...), $lists));
+        return $this->insert(array_map(
+            fn (BulletList|NumberedList $list): ?Closure => ListContent::factory($list, $this->numbering),
+            $lists,
+        ));
     }
 
     /**
@@ -216,7 +218,13 @@ final class Template
      */
     public function insertMultipleTables(array $tables): self
     {
-        return $this->insert(array_map($this->tableContent(...), $tables));
+        return $this->insert(array_map(
+            fn (Table|array $table): ?Closure => TableContent::factory(
+                is_array($table) ? self::tableFrom($table) : $table,
+                $this->styles,
+            ),
+            $tables,
+        ));
     }
 
     /**
@@ -293,45 +301,17 @@ final class Template
     }
 
     /**
-     * @return (Closure(WordXml): InsertedContent)|null null for an empty list
+     * @param array<array<string|RichText|Cell>> $rows
      */
-    private function listContent(BulletList|NumberedList $list): ?Closure
+    private static function tableFrom(array $rows): Table
     {
-        $items = $list->items;
+        $table = Table::create();
 
-        if ($items === []) {
-            return null;
+        foreach ($rows as $row) {
+            $table->addRow($row);
         }
 
-        $numId = $list instanceof BulletList ? $this->numbering->bulletList(...) : $this->numbering->numberedList(...);
-
-        return static fn (WordXml $xml): ListContent => new ListContent($xml, $items, $numId);
-    }
-
-    /**
-     * @param Table|array<array<string|RichText|Cell>> $table
-     * @return (Closure(WordXml): InsertedContent)|null null for a table without cells
-     */
-    private function tableContent(Table|array $table): ?Closure
-    {
-        if (is_array($table)) {
-            $rows = $table;
-            $table = Table::create();
-
-            foreach ($rows as $row) {
-                $table->addRow($row);
-            }
-        }
-
-        $layout = new TableLayout($table);
-
-        if ($layout->columnCount === 0) {
-            return null;
-        }
-
-        $styleId = $table->style === null ? null : $this->styles->tableStyle($table->style);
-
-        return static fn (WordXml $xml): TableContent => new TableContent($xml, $table, $layout, $styleId);
+        return $table;
     }
 
     /**

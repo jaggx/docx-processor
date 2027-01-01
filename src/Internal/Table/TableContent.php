@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Jaggx\DocxProcessor\Internal\Table;
 
+use Closure;
 use Dom\Element;
+use Jaggx\DocxProcessor\Exception\InvalidArgument;
 use Jaggx\DocxProcessor\Internal\Document\InsertedContent;
+use Jaggx\DocxProcessor\Internal\Document\Styles;
 use Jaggx\DocxProcessor\Internal\Document\WordXml;
 use Jaggx\DocxProcessor\Internal\Text\Runs;
 use Jaggx\DocxProcessor\Internal\Text\TextPiece;
@@ -38,7 +41,7 @@ final class TableContent implements InsertedContent
      * @param TableLayout $layout the layout of $table
      * @param string|null $styleId the ID of the table style, or null for the default look
      */
-    public function __construct(
+    private function __construct(
         private readonly WordXml $xml,
         private readonly Table $table,
         private readonly TableLayout $layout,
@@ -46,6 +49,23 @@ final class TableContent implements InsertedContent
     ) {
         $this->runs = new Runs($xml);
         $this->hasRelativeWidth = $table->width instanceof Percentage;
+    }
+
+    /**
+     * @return (Closure(WordXml): self)|null null for a table without cells
+     * @throws InvalidArgument if cells overlap, or the number of columns is above 63 or not that of the column widths
+     */
+    public static function factory(Table $table, Styles $styles): ?Closure
+    {
+        $layout = new TableLayout($table);
+
+        if ($layout->columnCount === 0) {
+            return null;
+        }
+
+        $styleId = $table->style === null ? null : $styles->tableStyle($table->style);
+
+        return static fn (WordXml $xml): self => new self($xml, $table, $layout, $styleId);
     }
 
     public function create(Element $paragraph, Element $place): array

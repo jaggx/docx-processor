@@ -6,10 +6,12 @@ namespace Jaggx\DocxProcessor\Internal\Lists;
 
 use Closure;
 use Dom\Element;
+use Jaggx\DocxProcessor\BulletList;
 use Jaggx\DocxProcessor\Internal\Document\InsertedContent;
 use Jaggx\DocxProcessor\Internal\Document\WordXml;
 use Jaggx\DocxProcessor\Internal\Text\Runs;
 use Jaggx\DocxProcessor\Internal\Text\TextPiece;
+use Jaggx\DocxProcessor\NumberedList;
 
 /**
  * @internal
@@ -22,12 +24,28 @@ final class ListContent implements InsertedContent
      * @param non-empty-list<list<TextPiece>> $items
      * @param Closure(): int $numId gives the numId for each list
      */
-    public function __construct(
+    private function __construct(
         private readonly WordXml $xml,
         private readonly array $items,
         private readonly Closure $numId,
     ) {
         $this->runs = new Runs($xml);
+    }
+
+    /**
+     * @return (Closure(WordXml): self)|null null for an empty list
+     */
+    public static function factory(BulletList|NumberedList $list, Numbering $numbering): ?Closure
+    {
+        $items = $list->items;
+
+        if ($items === []) {
+            return null;
+        }
+
+        $numId = $list instanceof BulletList ? $numbering->bulletList(...) : $numbering->numberedList(...);
+
+        return static fn (WordXml $xml): self => new self($xml, $items, $numId);
     }
 
     public function create(Element $paragraph, Element $place): array
