@@ -96,7 +96,8 @@ it('shows the layout of tables', function (): void {
         ->and(textOf($document, '//table:table-cell[@table:number-rows-spanned = 2]/text:p'))->toBe(['4'])
         ->and([$width('1'), $width('2')])->toBe([6.0, 2.0])
         ->and(styleOf($document, '//table:table-cell[text:p = "2"]', 'fo:background-color'))->toBe('#eeeeee')
-        ->and(styleOf($document, '//text:p[. = "2"]', 'fo:text-align'))->toBe('end');
+        // The value depends on the version of LibreOffice.
+        ->and(styleOf($document, '//text:p[. = "2"]', 'fo:text-align'))->toBeIn(['end', 'right']);
 });
 
 it('shows every clone of a block with its images and lists', function (): void {
