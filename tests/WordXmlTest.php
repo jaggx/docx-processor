@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Dom\Element;
-use Jaggx\DocxProcessor\Internal\WordXml;
+use Jaggx\DocxProcessor\Internal\Document\WordXml;
 use Jaggx\DocxProcessor\Template;
 
 it('inserts children in the order of the schema', function (string $parent, array $definitions): void {

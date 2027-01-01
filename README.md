@@ -121,10 +121,10 @@ $document->insertTable('prices', [
 Use `Table` and `Cell` to control the style, widths, row heights, alignment, borders, padding and spans:
 
 ```php
-use Jaggx\DocxProcessor\Align;
-use Jaggx\DocxProcessor\Cell;
 use Jaggx\DocxProcessor\Length;
-use Jaggx\DocxProcessor\Table;
+use Jaggx\DocxProcessor\Table\Align;
+use Jaggx\DocxProcessor\Table\Cell;
+use Jaggx\DocxProcessor\Table\Table;
 
 $table = Table::create(style: 'Invoice Table', columnWidths: [3, 1])
     ->addRow(['Item', Cell::create('Price', align: Align::Right)], header: true, height: Length::cm(1))

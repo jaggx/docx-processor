@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use Jaggx\DocxProcessor\Cell;
 use Jaggx\DocxProcessor\Exception\InvalidArgument;
 use Jaggx\DocxProcessor\RichText;
+use Jaggx\DocxProcessor\Table\Cell;
 use Jaggx\DocxProcessor\Template;
 
 it('gives each piece its own run in the formatting of the placeholder', function (): void {

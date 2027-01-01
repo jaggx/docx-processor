@@ -5,10 +5,10 @@ declare(strict_types=1);
 use Dom\Element;
 use Dom\XMLDocument;
 use Dom\XPath;
-use Jaggx\DocxProcessor\Cell;
 use Jaggx\DocxProcessor\Image;
 use Jaggx\DocxProcessor\RichText;
-use Jaggx\DocxProcessor\Table;
+use Jaggx\DocxProcessor\Table\Cell;
+use Jaggx\DocxProcessor\Table\Table;
 use Jaggx\DocxProcessor\Template;
 
 const TABLE = '<w:tbl><w:tblPr/><w:tblGrid/><w:tr><w:tc><w:p/></w:tc></w:tr></w:tbl>';

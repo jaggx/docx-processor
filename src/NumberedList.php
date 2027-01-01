@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Jaggx\DocxProcessor;
 
-use Jaggx\DocxProcessor\Internal\HasItems;
+use Jaggx\DocxProcessor\Internal\Lists\HasItems;
 
 /**
  * A list that numbers its items from 1.

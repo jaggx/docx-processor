@@ -8,19 +8,21 @@ use Closure;
 use Jaggx\DocxProcessor\Exception\CannotSaveDocument;
 use Jaggx\DocxProcessor\Exception\InvalidArgument;
 use Jaggx\DocxProcessor\Exception\InvalidTemplate;
-use Jaggx\DocxProcessor\Internal\BlockContent;
-use Jaggx\DocxProcessor\Internal\Images;
-use Jaggx\DocxProcessor\Internal\ListContent;
-use Jaggx\DocxProcessor\Internal\Numbering;
-use Jaggx\DocxProcessor\Internal\Package;
-use Jaggx\DocxProcessor\Internal\Part;
-use Jaggx\DocxProcessor\Internal\Sections;
-use Jaggx\DocxProcessor\Internal\Styles;
-use Jaggx\DocxProcessor\Internal\TableContent;
-use Jaggx\DocxProcessor\Internal\TableLayout;
-use Jaggx\DocxProcessor\Internal\TextArea;
-use Jaggx\DocxProcessor\Internal\TextPiece;
-use Jaggx\DocxProcessor\Internal\WordXml;
+use Jaggx\DocxProcessor\Internal\Document\BlockContent;
+use Jaggx\DocxProcessor\Internal\Document\Part;
+use Jaggx\DocxProcessor\Internal\Document\Styles;
+use Jaggx\DocxProcessor\Internal\Document\WordXml;
+use Jaggx\DocxProcessor\Internal\Image\Images;
+use Jaggx\DocxProcessor\Internal\Image\Sections;
+use Jaggx\DocxProcessor\Internal\Image\TextArea;
+use Jaggx\DocxProcessor\Internal\Lists\ListContent;
+use Jaggx\DocxProcessor\Internal\Lists\Numbering;
+use Jaggx\DocxProcessor\Internal\Package\Package;
+use Jaggx\DocxProcessor\Internal\Table\TableContent;
+use Jaggx\DocxProcessor\Internal\Table\TableLayout;
+use Jaggx\DocxProcessor\Internal\Text\TextPiece;
+use Jaggx\DocxProcessor\Table\Cell;
+use Jaggx\DocxProcessor\Table\Table;
 
 final class Template
 {

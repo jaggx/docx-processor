@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Jaggx\DocxProcessor;
 
 use Jaggx\DocxProcessor\Exception\InvalidArgument;
-use Jaggx\DocxProcessor\Internal\ImageFile;
+use Jaggx\DocxProcessor\Internal\Image\ImageFile;
 
 /**
  * A PNG, JPEG or GIF image. The other side of an image with only a width or height follows its proportions.
