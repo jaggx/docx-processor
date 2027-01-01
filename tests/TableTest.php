@@ -215,6 +215,26 @@ it('repeats header rows at the top and keeps rows whole', function (): void {
         ->and($xml)->toContain('<w:tblLook w:val="0420" w:firstRow="1"');
 });
 
+it('sets the height of a row', function (): void {
+    $table = Table::create()
+        ->addRow(['1'], header: true, splittable: false, height: Length::points(20))
+        ->addRow(['2'], height: Length::points(30), exactHeight: true)
+        ->addRow(['3']);
+
+    expect(contents(insertTable($table), 'trPr'))->toBe([
+        '<w:cantSplit/><w:trHeight w:val="400" w:hRule="atLeast"/><w:tblHeader/>',
+        '<w:trHeight w:val="600" w:hRule="exact"/>',
+    ]);
+});
+
+it('rejects a row height that is not possible', function (?Length $height, bool $exactHeight): void {
+    expect(static fn () => Table::create()->addRow(['1'], height: $height, exactHeight: $exactHeight))
+        ->toThrow(InvalidArgument::class);
+})->with([
+    'zero' => [Length::cm(0), false],
+    'exact without a height' => [null, true],
+]);
+
 it('finds a style by its name or ID', function (string $style, ?string $id): void {
     $template = docxWithStyles(
         '<w:style w:type="paragraph" w:styleId="P"><w:name w:val="Text"/></w:style>'

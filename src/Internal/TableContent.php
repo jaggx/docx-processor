@@ -60,7 +60,7 @@ final class TableContent implements BlockContent
             $element->append($this->xml->createElement(
                 'tr',
                 [],
-                ...$this->createRowProperties($isHeader, $row->isSplittable),
+                ...$this->createRowProperties($row, $isHeader),
                 ...array_map(
                     fn (TableSlot $slot): Element => $this->createCell($paragraph, $place, $slot),
                     $slots,
@@ -123,15 +123,26 @@ final class TableContent implements BlockContent
     /**
      * @return list<Element>
      */
-    private function createRowProperties(bool $isHeader, bool $isSplittable): array
+    private function createRowProperties(TableRow $row, bool $isHeader): array
     {
-        $names = [...($isSplittable ? [] : ['cantSplit']), ...($isHeader ? ['tblHeader'] : [])];
+        $properties = [];
 
-        return $names === [] ? [] : [$this->xml->createElement(
-            'trPr',
-            [],
-            ...array_map(fn (string $name): Element => $this->xml->createElement($name), $names),
-        )];
+        if (!$row->isSplittable) {
+            $properties[] = $this->xml->createElement('cantSplit');
+        }
+
+        if ($row->height !== null) {
+            $properties[] = $this->xml->createElement('trHeight', [
+                'val' => (string) $row->height->value,
+                'hRule' => $row->hasExactHeight ? 'exact' : 'atLeast',
+            ]);
+        }
+
+        if ($isHeader) {
+            $properties[] = $this->xml->createElement('tblHeader');
+        }
+
+        return $properties === [] ? [] : [$this->xml->createElement('trPr', [], ...$properties)];
     }
 
     private function createCell(Element $paragraph, Element $place, TableSlot $slot): Element

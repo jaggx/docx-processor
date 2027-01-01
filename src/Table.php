@@ -73,14 +73,30 @@ final class Table
      * @param array<string|RichText|Cell> $cells
      * @param bool $header repeats the row on every page, if it is at the top of the table
      * @param bool $splittable whether a page can end inside the row
+     * @param Length|null $height the least height, or the height of the content if left out
+     * @param bool $exactHeight cuts off what does not fit in the height
+     * @throws InvalidArgument if the height is 0, or exact but left out
      */
-    public function addRow(array $cells, bool $header = false, bool $splittable = true): self
-    {
+    public function addRow(
+        array $cells,
+        bool $header = false,
+        bool $splittable = true,
+        ?Length $height = null,
+        bool $exactHeight = false,
+    ): self {
+        if ($height?->value === 0) {
+            throw new InvalidArgument('The height of a row must be above 0.');
+        }
+
+        if ($exactHeight && $height === null) {
+            throw new InvalidArgument('A row without a height cannot have an exact height.');
+        }
+
         $cells = array_map(
             static fn (string|RichText|Cell $cell): Cell => $cell instanceof Cell ? $cell : Cell::create($cell),
             array_values($cells),
         );
-        $this->rows[] = new TableRow($cells, $header, $splittable);
+        $this->rows[] = new TableRow($cells, $header, $splittable, $height, $exactHeight);
 
         return $this;
     }
