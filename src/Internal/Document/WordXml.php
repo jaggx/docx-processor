@@ -9,8 +9,8 @@ use Dom\Node;
 use Dom\XMLDocument;
 use Dom\XPath;
 use Jaggx\DocxProcessor\Exception\InvalidTemplate;
+use Jaggx\DocxProcessor\Internal\Package\PackageXml;
 use LogicException;
-use Throwable;
 
 /**
  * Queries know the prefixes w, w14, wp, wps, wpg, a, v and r, whatever prefixes the document itself uses.
@@ -81,7 +81,7 @@ final class WordXml
      */
     public static function fromString(string $xml): self
     {
-        $document = self::parse($xml);
+        $document = PackageXml::parse($xml);
 
         // Strict documents have the same content type and differ only in their namespace.
         if ($document->documentElement?->namespaceURI !== self::WORD_NAMESPACE) {
@@ -89,24 +89,6 @@ final class WordXml
         }
 
         return new self($document);
-    }
-
-    /**
-     * @throws InvalidTemplate if the XML is malformed or has a DOCTYPE
-     */
-    public static function parse(string $xml): XMLDocument
-    {
-        try {
-            $document = XMLDocument::createFromString($xml, LIBXML_NOERROR | LIBXML_NOWARNING);
-        } catch (Throwable $exception) {
-            throw new InvalidTemplate('The template has a part that is not well-formed XML.', previous: $exception);
-        }
-
-        if ($document->doctype !== null) {
-            throw new InvalidTemplate('The template has a part with a DOCTYPE, which is not allowed.');
-        }
-
-        return $document;
     }
 
     public function toString(): string

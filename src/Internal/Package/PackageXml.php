@@ -7,8 +7,8 @@ namespace Jaggx\DocxProcessor\Internal\Package;
 use Dom\Element;
 use Dom\XMLDocument;
 use Jaggx\DocxProcessor\Exception\InvalidTemplate;
-use Jaggx\DocxProcessor\Internal\Document\WordXml;
 use LogicException;
+use Throwable;
 
 /**
  * A flat XML file that connects the parts of a package: the content types, or the relationships of a part.
@@ -26,7 +26,25 @@ final readonly class PackageXml
      */
     public static function fromString(string $xml): self
     {
-        return new self(WordXml::parse($xml));
+        return new self(self::parse($xml));
+    }
+
+    /**
+     * @throws InvalidTemplate if the XML is malformed or has a DOCTYPE
+     */
+    public static function parse(string $xml): XMLDocument
+    {
+        try {
+            $document = XMLDocument::createFromString($xml, LIBXML_NOERROR | LIBXML_NOWARNING);
+        } catch (Throwable $exception) {
+            throw new InvalidTemplate('The template has a part that is not well-formed XML.', previous: $exception);
+        }
+
+        if ($document->doctype !== null) {
+            throw new InvalidTemplate('The template has a part with a DOCTYPE, which is not allowed.');
+        }
+
+        return $document;
     }
 
     public function copy(): self
