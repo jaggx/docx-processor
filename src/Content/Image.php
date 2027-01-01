@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Jaggx\DocxProcessor;
+namespace Jaggx\DocxProcessor\Content;
 
 use Jaggx\DocxProcessor\Exception\InvalidArgument;
+use Jaggx\DocxProcessor\Format\Length;
 use Jaggx\DocxProcessor\Internal\Image\ImageFile;
 
 /**

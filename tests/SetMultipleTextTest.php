@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Jaggx\DocxProcessor\RichText;
+use Jaggx\DocxProcessor\Content\RichText;
 use Jaggx\DocxProcessor\Template;
 
 it('fills several names in the body, headers and footers', function (): void {

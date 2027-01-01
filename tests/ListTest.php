@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use Jaggx\DocxProcessor\BulletList;
+use Jaggx\DocxProcessor\Content\BulletList;
+use Jaggx\DocxProcessor\Content\NumberedList;
+use Jaggx\DocxProcessor\Content\RichText;
 use Jaggx\DocxProcessor\Exception\InvalidTemplate;
-use Jaggx\DocxProcessor\NumberedList;
-use Jaggx\DocxProcessor\RichText;
 use Jaggx\DocxProcessor\Template;
 
 it('splits the paragraph around the list', function (): void {

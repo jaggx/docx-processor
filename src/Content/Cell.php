@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Jaggx\DocxProcessor\Table;
+namespace Jaggx\DocxProcessor\Content;
 
 use Jaggx\DocxProcessor\Exception\InvalidArgument;
+use Jaggx\DocxProcessor\Format\Align;
+use Jaggx\DocxProcessor\Format\Borders;
+use Jaggx\DocxProcessor\Format\Padding;
+use Jaggx\DocxProcessor\Format\VerticalAlign;
 use Jaggx\DocxProcessor\Internal\Color;
 use Jaggx\DocxProcessor\Internal\Text\TextPiece;
-use Jaggx\DocxProcessor\RichText;
 
 /**
  * A table cell. An option that is null follows the table and the Placeholder.

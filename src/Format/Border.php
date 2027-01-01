@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Jaggx\DocxProcessor\Table;
+namespace Jaggx\DocxProcessor\Format;
 
 use Jaggx\DocxProcessor\Exception\InvalidArgument;
 use Jaggx\DocxProcessor\Internal\Color;

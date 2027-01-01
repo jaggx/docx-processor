@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Jaggx\DocxProcessor;
+namespace Jaggx\DocxProcessor\Content;
 
 use Jaggx\DocxProcessor\Internal\Lists\HasItems;
 
 /**
- * A list that numbers its items from 1.
+ * A list with a bullet in front of each item.
  */
-final class NumberedList
+final class BulletList
 {
     use HasItems;
 }

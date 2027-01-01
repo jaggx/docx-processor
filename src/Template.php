@@ -5,6 +5,12 @@ declare(strict_types=1);
 namespace Jaggx\DocxProcessor;
 
 use Closure;
+use Jaggx\DocxProcessor\Content\BulletList;
+use Jaggx\DocxProcessor\Content\Cell;
+use Jaggx\DocxProcessor\Content\Image;
+use Jaggx\DocxProcessor\Content\NumberedList;
+use Jaggx\DocxProcessor\Content\RichText;
+use Jaggx\DocxProcessor\Content\Table;
 use Jaggx\DocxProcessor\Exception\CannotSaveDocument;
 use Jaggx\DocxProcessor\Exception\InvalidArgument;
 use Jaggx\DocxProcessor\Exception\InvalidTemplate;
@@ -20,8 +26,6 @@ use Jaggx\DocxProcessor\Internal\Lists\Numbering;
 use Jaggx\DocxProcessor\Internal\Package\Package;
 use Jaggx\DocxProcessor\Internal\Table\TableContent;
 use Jaggx\DocxProcessor\Internal\Text\TextPiece;
-use Jaggx\DocxProcessor\Table\Cell;
-use Jaggx\DocxProcessor\Table\Table;
 
 final class Template
 {

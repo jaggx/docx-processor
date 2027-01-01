@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Jaggx\DocxProcessor;
+namespace Jaggx\DocxProcessor\Content;
 
 use Jaggx\DocxProcessor\Exception\InvalidArgument;
 use Jaggx\DocxProcessor\Internal\Text\TextPiece;

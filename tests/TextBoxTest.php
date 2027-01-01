@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use Jaggx\DocxProcessor\Image;
-use Jaggx\DocxProcessor\Length;
-use Jaggx\DocxProcessor\RichText;
+use Jaggx\DocxProcessor\Content\Image;
+use Jaggx\DocxProcessor\Content\RichText;
+use Jaggx\DocxProcessor\Format\Length;
 use Jaggx\DocxProcessor\Template;
 
 it('fills both copies of a text box and the paragraph around it', function (): void {

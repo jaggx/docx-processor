@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Jaggx\DocxProcessor\Internal\Table;
 
-use Jaggx\DocxProcessor\Table\Cell;
+use Jaggx\DocxProcessor\Content\Cell;
 
 /**
  * The part of a cell that is in one row.

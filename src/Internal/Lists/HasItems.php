@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Jaggx\DocxProcessor\Internal\Lists;
 
+use Jaggx\DocxProcessor\Content\RichText;
 use Jaggx\DocxProcessor\Internal\Text\TextPiece;
-use Jaggx\DocxProcessor\RichText;
 
 /**
  * @internal

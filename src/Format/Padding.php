@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Jaggx\DocxProcessor\Table;
-
-use Jaggx\DocxProcessor\Length;
+namespace Jaggx\DocxProcessor\Format;
 
 /**
  * The space between the borders and the text of a cell. A side that is null keeps the padding it would have had.

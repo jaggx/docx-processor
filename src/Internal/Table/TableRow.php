@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Jaggx\DocxProcessor\Internal\Table;
 
-use Jaggx\DocxProcessor\Length;
-use Jaggx\DocxProcessor\Table\Cell;
+use Jaggx\DocxProcessor\Content\Cell;
+use Jaggx\DocxProcessor\Format\Length;
 
 /**
  * @internal

@@ -2,13 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Jaggx\DocxProcessor\Table;
+namespace Jaggx\DocxProcessor\Content;
 
 use Jaggx\DocxProcessor\Exception\InvalidArgument;
+use Jaggx\DocxProcessor\Format\Align;
+use Jaggx\DocxProcessor\Format\Borders;
+use Jaggx\DocxProcessor\Format\Length;
+use Jaggx\DocxProcessor\Format\Padding;
+use Jaggx\DocxProcessor\Format\Percentage;
 use Jaggx\DocxProcessor\Internal\Table\TableRow;
-use Jaggx\DocxProcessor\Length;
-use Jaggx\DocxProcessor\Percentage;
-use Jaggx\DocxProcessor\RichText;
 
 final class Table
 {

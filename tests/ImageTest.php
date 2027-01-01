@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
+use Jaggx\DocxProcessor\Content\Image;
 use Jaggx\DocxProcessor\Exception\InvalidArgument;
-use Jaggx\DocxProcessor\Image;
-use Jaggx\DocxProcessor\Length;
+use Jaggx\DocxProcessor\Format\Length;
 use Jaggx\DocxProcessor\Template;
 
 const SECTION = '<w:sectPr><w:pgSz w:w="6000" w:h="5000"/>'

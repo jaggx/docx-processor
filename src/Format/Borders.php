@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Jaggx\DocxProcessor\Table;
+namespace Jaggx\DocxProcessor\Format;
 
 /**
  * The borders of a table or cell. A side that is null keeps the border it would have had.

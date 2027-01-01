@@ -78,7 +78,7 @@ $document->setMultipleText([
 Use a `RichText` instead of a string to format the pieces of a value. Formatting that you leave out follows the placeholder.
 
 ```php
-use Jaggx\DocxProcessor\RichText;
+use Jaggx\DocxProcessor\Content\RichText;
 
 $document->setText(
     'status',
@@ -92,8 +92,8 @@ $document->setText(
 ### Images
 
 ```php
-use Jaggx\DocxProcessor\Image;
-use Jaggx\DocxProcessor\Length;
+use Jaggx\DocxProcessor\Content\Image;
+use Jaggx\DocxProcessor\Format\Length;
 
 $document->setImage('logo', Image::fromFile('logo.png', width: Length::cm(4), description: 'Acme logo'));
 ```
@@ -121,10 +121,10 @@ $document->insertTable('prices', [
 Use `Table` and `Cell` to control the style, widths, row heights, alignment, borders, padding and spans:
 
 ```php
-use Jaggx\DocxProcessor\Length;
-use Jaggx\DocxProcessor\Table\Align;
-use Jaggx\DocxProcessor\Table\Cell;
-use Jaggx\DocxProcessor\Table\Table;
+use Jaggx\DocxProcessor\Content\Cell;
+use Jaggx\DocxProcessor\Content\Table;
+use Jaggx\DocxProcessor\Format\Align;
+use Jaggx\DocxProcessor\Format\Length;
 
 $table = Table::create(style: 'Invoice Table', columnWidths: [3, 1])
     ->addRow(['Item', Cell::create('Price', align: Align::Right)], header: true, height: Length::cm(1))

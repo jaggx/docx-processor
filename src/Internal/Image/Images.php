@@ -6,7 +6,7 @@ namespace Jaggx\DocxProcessor\Internal\Image;
 
 use Closure;
 use Dom\Element;
-use Jaggx\DocxProcessor\Image;
+use Jaggx\DocxProcessor\Content\Image;
 use Jaggx\DocxProcessor\Internal\Document\Styles;
 use Jaggx\DocxProcessor\Internal\Document\WordXml;
 use Jaggx\DocxProcessor\Internal\Text\TextPiece;

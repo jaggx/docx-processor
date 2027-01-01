@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Jaggx\DocxProcessor\Internal\Text;
 
+use Jaggx\DocxProcessor\Content\RichText;
 use Jaggx\DocxProcessor\Exception\InvalidArgument;
 use Jaggx\DocxProcessor\Internal\Color;
-use Jaggx\DocxProcessor\RichText;
 
 /**
  * Text that is safe for XML, with the run properties that differ from those of the Placeholder.

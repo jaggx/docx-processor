@@ -6,7 +6,7 @@ namespace Jaggx\DocxProcessor\Internal\Document;
 
 use Closure;
 use Dom\Element;
-use Jaggx\DocxProcessor\Image;
+use Jaggx\DocxProcessor\Content\Image;
 use Jaggx\DocxProcessor\Internal\Image\ImageFile;
 use Jaggx\DocxProcessor\Internal\Image\Images;
 use Jaggx\DocxProcessor\Internal\Text\ParagraphSplitter;

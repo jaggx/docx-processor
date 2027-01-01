@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
+use Jaggx\DocxProcessor\Content\Cell;
+use Jaggx\DocxProcessor\Content\RichText;
+use Jaggx\DocxProcessor\Content\Table;
 use Jaggx\DocxProcessor\Exception\InvalidArgument;
-use Jaggx\DocxProcessor\Length;
-use Jaggx\DocxProcessor\Percentage;
-use Jaggx\DocxProcessor\RichText;
-use Jaggx\DocxProcessor\Table\Align;
-use Jaggx\DocxProcessor\Table\Border;
-use Jaggx\DocxProcessor\Table\Borders;
-use Jaggx\DocxProcessor\Table\BorderStyle;
-use Jaggx\DocxProcessor\Table\Cell;
-use Jaggx\DocxProcessor\Table\Padding;
-use Jaggx\DocxProcessor\Table\Table;
-use Jaggx\DocxProcessor\Table\VerticalAlign;
+use Jaggx\DocxProcessor\Format\Align;
+use Jaggx\DocxProcessor\Format\Border;
+use Jaggx\DocxProcessor\Format\Borders;
+use Jaggx\DocxProcessor\Format\BorderStyle;
+use Jaggx\DocxProcessor\Format\Length;
+use Jaggx\DocxProcessor\Format\Padding;
+use Jaggx\DocxProcessor\Format\Percentage;
+use Jaggx\DocxProcessor\Format\VerticalAlign;
 use Jaggx\DocxProcessor\Template;
 
 const DEFAULT_BORDER = 'w:val="single" w:sz="4" w:space="0" w:color="auto"/>';

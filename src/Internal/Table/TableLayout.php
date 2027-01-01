@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Jaggx\DocxProcessor\Internal\Table;
 
+use Jaggx\DocxProcessor\Content\Cell;
+use Jaggx\DocxProcessor\Content\Table;
 use Jaggx\DocxProcessor\Exception\InvalidArgument;
-use Jaggx\DocxProcessor\Table\Cell;
-use Jaggx\DocxProcessor\Table\Table;
 
 /**
  * The rows of a table as a grid without gaps, and the widths of its columns.

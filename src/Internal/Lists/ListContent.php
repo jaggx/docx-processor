@@ -6,12 +6,12 @@ namespace Jaggx\DocxProcessor\Internal\Lists;
 
 use Closure;
 use Dom\Element;
-use Jaggx\DocxProcessor\BulletList;
+use Jaggx\DocxProcessor\Content\BulletList;
+use Jaggx\DocxProcessor\Content\NumberedList;
 use Jaggx\DocxProcessor\Internal\Document\InsertedContent;
 use Jaggx\DocxProcessor\Internal\Document\WordXml;
 use Jaggx\DocxProcessor\Internal\Text\Runs;
 use Jaggx\DocxProcessor\Internal\Text\TextPiece;
-use Jaggx\DocxProcessor\NumberedList;
 
 /**
  * @internal
