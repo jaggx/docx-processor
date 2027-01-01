@@ -136,6 +136,16 @@ $document->insertTable('prices', $table);
 
 `style` is the name of a table style in the template.
 
+### Several at once
+
+Like `setMultipleText()`, these take the values by name and are faster than a call for each:
+
+```php
+$document->setMultipleImages(['logo' => $logo, 'signature' => $signature]);
+$document->insertMultipleLists(['notes' => $bulletList, 'steps' => $numberedList]);
+$document->insertMultipleTables(['prices' => $table, 'totals' => [['Total', '€ 9.50']]]);
+```
+
 ### Blocks
 
 A block is the content between two markers, each alone in its own paragraph, apart from page breaks:

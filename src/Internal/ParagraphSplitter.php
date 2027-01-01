@@ -51,10 +51,11 @@ final class ParagraphSplitter
     /**
      * Splits the paragraph at each of the runs and puts new content in the place of the run.
      *
-     * @param list<Element> $places runs in the paragraph without content, in the order of the document
+     * @param list<array{Element, BlockContent}> $places runs in the paragraph without content, each with the new
+     *     content, in the order of the document
      * @return bool whether there was a run to replace
      */
-    public function insert(Element $paragraph, array $places, BlockContent $content): bool
+    public function insert(Element $paragraph, array $places): bool
     {
         if ($places === []) {
             return false;
@@ -64,7 +65,7 @@ final class ParagraphSplitter
         $texts = [$paragraph];
         $inserted = [];
 
-        foreach ($places as $place) {
+        foreach ($places as [$place, $content]) {
             [$new, $after] = $this->replacePlace($place, $texts[count($texts) - 1], $content);
             array_push($inserted, ...$new);
             $texts[] = $after;

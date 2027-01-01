@@ -126,8 +126,18 @@ final class Template
      */
     public function setImage(string $name, Image $image): self
     {
+        return $this->setMultipleImages([$name => $image]);
+    }
+
+    /**
+     * Does the same as setImage() for several names at once, which is faster than a call for each.
+     *
+     * @param array<Image> $images the images by name
+     */
+    public function setMultipleImages(array $images): self
+    {
         foreach ($this->parts as $part) {
-            $part->setImage($name, $image);
+            $part->setImages($images);
         }
 
         return $this;
@@ -143,15 +153,19 @@ final class Template
      */
     public function insertList(string $name, BulletList|NumberedList $list): self
     {
-        $items = $list->items;
+        return $this->insertMultipleLists([$name => $list]);
+    }
 
-        if ($items === []) {
-            return $this->setText($name, '');
-        }
-
-        $numId = $list instanceof BulletList ? $this->numbering->bulletList(...) : $this->numbering->numberedList(...);
-
-        return $this->insert($name, static fn (WordXml $xml): ListContent => new ListContent($xml, $items, $numId));
+    /**
+     * Does the same as insertList() for several names at once, which is faster than a call for each.
+     *
+     * A Placeholder inside an item is not filled by the same call.
+     *
+     * @param array<BulletList|NumberedList> $lists the lists by name
+     */
+    public function insertMultipleLists(array $lists): self
+    {
+        return $this->insert(array_map($this->listContent(...), $lists));
     }
 
     /**
@@ -187,27 +201,20 @@ final class Template
      */
     public function insertTable(string $name, Table|array $table): self
     {
-        if (is_array($table)) {
-            $rows = $table;
-            $table = Table::create();
+        return $this->insertMultipleTables([$name => $table]);
+    }
 
-            foreach ($rows as $row) {
-                $table->addRow($row);
-            }
-        }
-
-        $layout = new TableLayout($table);
-
-        if ($layout->columnCount === 0) {
-            return $this->setText($name, '');
-        }
-
-        $styleId = $table->style === null ? null : $this->styles->tableStyle($table->style);
-
-        return $this->insert(
-            $name,
-            static fn (WordXml $xml): TableContent => new TableContent($xml, $table, $layout, $styleId),
-        );
+    /**
+     * Does the same as insertTable() for several names at once, which is faster than a call for each.
+     *
+     * A Placeholder inside a cell is not filled by the same call. If one of the tables is invalid, none is inserted.
+     *
+     * @param array<Table|array<array<string|RichText|Cell>>> $tables the tables, or only their rows, by name
+     * @throws InvalidArgument if cells overlap, or the number of columns is above 63 or not that of the column widths
+     */
+    public function insertMultipleTables(array $tables): self
+    {
+        return $this->insert(array_map($this->tableContent(...), $tables));
     }
 
     /**
@@ -284,12 +291,60 @@ final class Template
     }
 
     /**
-     * @param Closure(WordXml): BlockContent $createContent
+     * @return (Closure(WordXml): BlockContent)|null null for an empty list
      */
-    private function insert(string $name, Closure $createContent): self
+    private function listContent(BulletList|NumberedList $list): ?Closure
     {
+        $items = $list->items;
+
+        if ($items === []) {
+            return null;
+        }
+
+        $numId = $list instanceof BulletList ? $this->numbering->bulletList(...) : $this->numbering->numberedList(...);
+
+        return static fn (WordXml $xml): ListContent => new ListContent($xml, $items, $numId);
+    }
+
+    /**
+     * @param Table|array<array<string|RichText|Cell>> $table
+     * @return (Closure(WordXml): BlockContent)|null null for a table without cells
+     */
+    private function tableContent(Table|array $table): ?Closure
+    {
+        if (is_array($table)) {
+            $rows = $table;
+            $table = Table::create();
+
+            foreach ($rows as $row) {
+                $table->addRow($row);
+            }
+        }
+
+        $layout = new TableLayout($table);
+
+        if ($layout->columnCount === 0) {
+            return null;
+        }
+
+        $styleId = $table->style === null ? null : $this->styles->tableStyle($table->style);
+
+        return static fn (WordXml $xml): TableContent => new TableContent($xml, $table, $layout, $styleId);
+    }
+
+    /**
+     * @param array<(Closure(WordXml): BlockContent)|null> $createContents by name, with null to only remove the
+     *     Placeholder
+     */
+    private function insert(array $createContents): self
+    {
+        $contents = array_filter($createContents);
+
+        // Before the insertion, so that names inside the new content stay.
+        $this->setMultipleText(array_map(static fn (): string => '', array_diff_key($createContents, $contents)));
+
         foreach ($this->parts as $part) {
-            $part->insert($name, $createContent);
+            $part->insert($contents);
         }
 
         return $this;

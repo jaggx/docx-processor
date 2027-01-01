@@ -70,25 +70,28 @@ final class Part
     }
 
     /**
-     * Replaces every Placeholder with this name with content that cannot be inside a paragraph.
+     * Replaces the Placeholders with content that cannot be inside a paragraph.
      *
-     * @param Closure(WordXml): BlockContent $createContent
+     * @param array<Closure(WordXml): BlockContent> $createContents by name
      */
-    public function insert(string $name, Closure $createContent): void
+    public function insert(array $createContents): void
     {
-        $content = $createContent($this->xml);
+        $contents = array_map(fn (Closure $createContent): BlockContent => $createContent($this->xml), $createContents);
 
-        foreach ($this->fillableParagraphs([$name => $content]) as $paragraph => $text) {
-            if ($this->splitter->insert($paragraph, $text->isolate($name), $content)) {
+        foreach ($this->fillableParagraphs($contents) as $paragraph => $text) {
+            if ($this->splitter->insert($paragraph, $text->isolate($contents))) {
                 $this->changed = true;
             }
         }
     }
 
-    public function setImage(string $name, Image $image): void
+    /**
+     * @param array<Image> $images the images by name
+     */
+    public function setImages(array $images): void
     {
-        foreach ($this->fillableParagraphs([$name => $image]) as $paragraph => $text) {
-            foreach ($text->isolate($name) as $run) {
+        foreach ($this->fillableParagraphs($images) as $paragraph => $text) {
+            foreach ($text->isolate($images) as [$run, $image]) {
                 $this->images->insert($paragraph, $run, $image);
                 $this->changed = true;
             }
@@ -120,6 +123,10 @@ final class Part
      */
     private function fillableParagraphs(?array $values = null): iterable
     {
+        if ($values === []) {
+            return;
+        }
+
         $openings = null;
 
         foreach ($this->xml->paragraphs() as $paragraph) {

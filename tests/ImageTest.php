@@ -24,6 +24,21 @@ it('puts the image in the line, in every occurrence', function (): void {
         ->toContain('<wp:docPr id="2" name="Picture 2"');
 });
 
+it('sets several images at once', function (): void {
+    $images = [
+        'b' => Image::fromString(png(), description: 'B'),
+        'a' => Image::fromString(png(), description: 'A'),
+        'unknown' => Image::fromString(png()),
+    ];
+    $xml = editBody(
+        paragraph('${a} x ${b} ${a}') . paragraph('${b} ${c}'),
+        static fn (Template $document): Template => $document->setMultipleImages($images),
+    );
+    $outline = preg_replace('~<w:drawing>.*?descr="(\w)".*?</w:drawing>~s', '[$1]', $xml);
+
+    expect(strip_tags(str_replace('</w:p>', "\n", (string) $outline)))->toBe("[A] x [B] [A]\n[B] \${c}\n");
+});
+
 it('leaves out an empty description', function (): void {
     expect(imageBody(Image::fromString(png())))->not->toContain('descr');
 });

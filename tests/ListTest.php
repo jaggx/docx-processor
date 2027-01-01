@@ -273,6 +273,20 @@ it('does not fill names inside the items, but later calls do', function (): void
     expect(outline(paragraph('${a}'), $edit))->toBe("[1] \${a}\n[1] B\n");
 });
 
+it('inserts several lists at once', function (): void {
+    $lists = [
+        'c' => NumberedList::create()->addItem('3'),
+        'b' => BulletList::create()->addItem('${a}'),
+        'a' => NumberedList::create()->addItem('1')->addItem('2'),
+        'empty' => BulletList::create(),
+        'unknown' => BulletList::create()->addItem('4'),
+    ];
+    $body = paragraph('x ${a} y ${b}') . paragraph('${empty}') . paragraph('${c}') . paragraph('${d}');
+    $edit = static fn (Template $document): Template => $document->insertMultipleLists($lists);
+
+    expect(outline($body, $edit))->toBe("x\n[1] 1\n[1] 2\ny\n[2] \${a}\n\n[3] 3\n\${d}\n");
+});
+
 it('can save and continue', function (): void {
     $template = docxWithBody(paragraph('${a}') . paragraph('${b}'));
     $document = Template::open($template)->insertBulletList('a', ['1']);

@@ -123,22 +123,27 @@ final class ParagraphText
     }
 
     /**
-     * Replaces every Placeholder with this name with a run that has its formatting and no content.
+     * Replaces every Placeholder that has a value with a run that has its formatting and no content.
      *
-     * @return list<Element> the runs, in the order of the document
+     * @template T of object
+     * @param array<T> $values the values by name
+     * @return list<array{Element, T}> each run with its value, in the order of the document
      */
-    public function isolate(string $name): array
+    public function isolate(array $values): array
     {
-        $runs = [];
+        $places = [];
 
-        foreach ($this->placeholders() as [$found, $start, $end]) {
-            if ($found === $name) {
+        foreach ($this->placeholders() as [$name, $start, $end]) {
+            if (isset($values[$name])) {
                 [$element, $before, $after] = $this->cut($start, $end);
-                $runs = [...$this->insertRuns($element, $before, [TextPiece::create('')], $after), ...$runs];
+
+                foreach ($this->insertRuns($element, $before, [TextPiece::create('')], $after) as $run) {
+                    $places[] = [$run, $values[$name]];
+                }
             }
         }
 
-        return $runs;
+        return array_reverse($places);
     }
 
     /**

@@ -296,6 +296,38 @@ it('fills names inside the cells with later calls only', function (): void {
     expect(tableOutline($xml))->toBe("\${a}|B\n\n");
 });
 
+it('inserts several tables at once', function (): void {
+    $body = paragraph('x ${a} y ${b} z ${a}') . paragraph('${1}') . paragraph('${empty}') . paragraph('${other}');
+    $tables = [
+        'b' => Table::create()->addRow(['${a}', '${empty}']),
+        'a' => [['1', '2']],
+        '1' => [['3', '4']],
+        'empty' => [],
+        'unknown' => [['5']],
+    ];
+    $xml = editBody($body, static fn (Template $document): Template => $document->insertMultipleTables($tables));
+
+    expect(tableOutline($xml))
+        ->toBe("x\n1|2\ny\n\${a}|\${empty}\nz\n1|2\n\n3|4\n\n\${other}\n");
+});
+
+it('leaves the opening markers of blocks alone when it inserts several tables', function (): void {
+    $body = paragraph('${a}') . paragraph('${b}') . paragraph('${/a}');
+    $tables = ['a' => [['1']], 'b' => [['2']]];
+    $xml = editBody($body, static fn (Template $document): Template => $document->insertMultipleTables($tables));
+
+    expect(tableOutline($xml))->toBe("\${a}\n2\n\${/a}\n");
+});
+
+it('inserts no table if one of them is not possible', function (): void {
+    $document = Template::open(docxWithBody(paragraph('${empty} ${a} ${b}')));
+    $tables = ['empty' => [], 'a' => [['1']], 'b' => Table::create(columnWidths: [1, 1])->addRow(['1'])
+        ->addRow(['1', '2', '3'])];
+
+    expect(static fn (): Template => $document->insertMultipleTables($tables))->toThrow(InvalidArgument::class)
+        ->and($document->placeholders())->toBe(['empty', 'a', 'b']);
+});
+
 it('rejects what is not possible', function (Closure $create): void {
     expect($create)->toThrow(InvalidArgument::class);
 })->with([
