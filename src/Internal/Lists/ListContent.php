@@ -6,7 +6,7 @@ namespace Jaggx\DocxProcessor\Internal\Lists;
 
 use Closure;
 use Dom\Element;
-use Jaggx\DocxProcessor\Internal\Document\BlockContent;
+use Jaggx\DocxProcessor\Internal\Document\InsertedContent;
 use Jaggx\DocxProcessor\Internal\Document\WordXml;
 use Jaggx\DocxProcessor\Internal\Text\Runs;
 use Jaggx\DocxProcessor\Internal\Text\TextPiece;
@@ -14,7 +14,7 @@ use Jaggx\DocxProcessor\Internal\Text\TextPiece;
 /**
  * @internal
  */
-final class ListContent implements BlockContent
+final class ListContent implements InsertedContent
 {
     private readonly Runs $runs;
 

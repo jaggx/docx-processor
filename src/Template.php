@@ -8,7 +8,7 @@ use Closure;
 use Jaggx\DocxProcessor\Exception\CannotSaveDocument;
 use Jaggx\DocxProcessor\Exception\InvalidArgument;
 use Jaggx\DocxProcessor\Exception\InvalidTemplate;
-use Jaggx\DocxProcessor\Internal\Document\BlockContent;
+use Jaggx\DocxProcessor\Internal\Document\InsertedContent;
 use Jaggx\DocxProcessor\Internal\Document\Part;
 use Jaggx\DocxProcessor\Internal\Document\Styles;
 use Jaggx\DocxProcessor\Internal\Document\WordXml;
@@ -293,7 +293,7 @@ final class Template
     }
 
     /**
-     * @return (Closure(WordXml): BlockContent)|null null for an empty list
+     * @return (Closure(WordXml): InsertedContent)|null null for an empty list
      */
     private function listContent(BulletList|NumberedList $list): ?Closure
     {
@@ -310,7 +310,7 @@ final class Template
 
     /**
      * @param Table|array<array<string|RichText|Cell>> $table
-     * @return (Closure(WordXml): BlockContent)|null null for a table without cells
+     * @return (Closure(WordXml): InsertedContent)|null null for a table without cells
      */
     private function tableContent(Table|array $table): ?Closure
     {
@@ -335,7 +335,7 @@ final class Template
     }
 
     /**
-     * @param array<(Closure(WordXml): BlockContent)|null> $createContents by name, with null to only remove the
+     * @param array<(Closure(WordXml): InsertedContent)|null> $createContents by name, with null to only remove the
      *     Placeholder
      */
     private function insert(array $createContents): self

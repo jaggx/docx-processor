@@ -77,11 +77,14 @@ final class Part
     /**
      * Replaces the Placeholders with content that cannot be inside a paragraph.
      *
-     * @param array<Closure(WordXml): BlockContent> $createContents by name
+     * @param array<Closure(WordXml): InsertedContent> $createContents by name
      */
     public function insert(array $createContents): void
     {
-        $contents = array_map(fn (Closure $createContent): BlockContent => $createContent($this->xml), $createContents);
+        $contents = array_map(
+            fn (Closure $createContent): InsertedContent => $createContent($this->xml),
+            $createContents,
+        );
 
         foreach ($this->fillableParagraphs($contents) as $paragraph => $text) {
             if ($this->splitter->insert($paragraph, $text->isolate($contents))) {

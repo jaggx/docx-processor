@@ -11,7 +11,7 @@ use Dom\Element;
  *
  * @internal
  */
-interface BlockContent
+interface InsertedContent
 {
     /**
      * Creates the content for one Placeholder.

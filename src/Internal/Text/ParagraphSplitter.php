@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Jaggx\DocxProcessor\Internal\Text;
 
 use Dom\Element;
-use Jaggx\DocxProcessor\Internal\Document\BlockContent;
+use Jaggx\DocxProcessor\Internal\Document\InsertedContent;
 use Jaggx\DocxProcessor\Internal\Document\WordXml;
 
 /**
@@ -53,7 +53,7 @@ final class ParagraphSplitter
     /**
      * Splits the paragraph at each of the runs and puts new content in the place of the run.
      *
-     * @param list<array{Element, BlockContent}> $places runs in the paragraph without content, each with the new
+     * @param list<array{Element, InsertedContent}> $places runs in the paragraph without content, each with the new
      *     content, in the order of the document
      * @return bool whether there was a run to replace
      */
@@ -129,7 +129,7 @@ final class ParagraphSplitter
      *
      * @return array{non-empty-list<Element>, Element} the new content, and the paragraph with the text after it
      */
-    private function replacePlace(Element $place, Element $paragraph, BlockContent $content): array
+    private function replacePlace(Element $place, Element $paragraph, InsertedContent $content): array
     {
         $after = $this->splitAt($place, $paragraph);
         $new = $content->create($paragraph, $place);

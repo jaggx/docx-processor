@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Jaggx\DocxProcessor\Internal\Table;
 
 use Dom\Element;
-use Jaggx\DocxProcessor\Internal\Document\BlockContent;
+use Jaggx\DocxProcessor\Internal\Document\InsertedContent;
 use Jaggx\DocxProcessor\Internal\Document\WordXml;
 use Jaggx\DocxProcessor\Internal\Text\Runs;
 use Jaggx\DocxProcessor\Internal\Text\TextPiece;
@@ -22,7 +22,7 @@ use Jaggx\DocxProcessor\Table\VerticalAlign;
 /**
  * @internal
  */
-final class TableContent implements BlockContent
+final class TableContent implements InsertedContent
 {
     /** The width of the grid of a table with a relative width, in twips: about the text width of an A4 page. */
     private const int NOMINAL_WIDTH = 9000;
