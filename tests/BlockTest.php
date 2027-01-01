@@ -73,9 +73,83 @@ it('leaves anything that is not a complete block alone', function (string $body)
     'inline' => paragraph('Inline ${a}phrase${/a}.'),
     'marker with other text' => paragraph('${a} x') . paragraph('${/a}'),
     'marker with a break' => '<w:p><w:r><w:br/><w:t>${a}</w:t></w:r></w:p>' . paragraph('${/a}'),
+    'line break' => '<w:p><w:r><w:t>${a}</w:t><w:br/><w:t>${/a}</w:t></w:r></w:p>',
+    'marker with other text and a break' => '<w:p><w:r><w:t>${a} x</w:t><w:br w:type="page"/></w:r></w:p>'
+        . paragraph('${/a}'),
     'different containers' => paragraph('${a}')
         . str_replace('<w:p/>', paragraph('${/a}'), TABLE) . paragraph('End'),
 ]);
+
+it('accepts markers that share their paragraph with a page or column break', function (
+    string $body,
+    string $kept,
+    string $removed,
+    string $cloned,
+): void {
+    $body = paragraph('Before') . $body . paragraph('After');
+    $edit = static fn (int $count): string => str_replace(
+        [paragraph('Before'), paragraph('After')],
+        '',
+        editBody($body, static fn (Template $document) => $document->cloneBlock('a', $count)),
+    );
+
+    expect([$edit(1), $edit(0), $edit(2)])->toBe([$kept, $removed, $cloned]);
+})->with(function (): array {
+    $break = '<w:r><w:br w:type="page"/></w:r>';
+    $column = '<w:r><w:br w:type="column"/></w:r>';
+    $open = '<w:r><w:t>${a}</w:t></w:r>';
+    $close = '<w:r><w:t>${/a}</w:t></w:r>';
+    $text = '<w:r><w:t>Text</w:t></w:r>';
+    $in = paragraph('In');
+    $own = "<w:p>$break</w:p>";
+
+    return [
+        'one paragraph' => ["<w:p>$open$break$close</w:p>", $own, '', $own . $own],
+        'one run' => [
+            '<w:p><w:r><w:t>${a}</w:t><w:br w:type="page"/><w:t>${/a}</w:t></w:r></w:p>', $own, '', $own . $own,
+        ],
+        'column break' => [
+            "<w:p>$open$column$close</w:p>", "<w:p>$column</w:p>", '', "<w:p>$column</w:p><w:p>$column</w:p>",
+        ],
+        'after the opening marker' => [
+            "<w:p>$open$break</w:p>" . $in . paragraph('${/a}'), $own . $in, '', $own . $in . $own . $in,
+        ],
+        'before the closing marker' => [
+            paragraph('${a}') . $in . "<w:p>$break$close</w:p>", $in . $own, '', $in . $own . $in . $own,
+        ],
+        'outside the block' => [
+            "<w:p>$break$open</w:p>" . $in . "<w:p>$close$break</w:p>",
+            $own . $in . $own,
+            $own . $own,
+            $own . $in . $in . $own,
+        ],
+        'text past the break' => [
+            "<w:p>$open$break$text$break$close</w:p>",
+            "<w:p>$break$text$break</w:p>",
+            '',
+            "<w:p>$break$text$break</w:p><w:p>$break$text$break</w:p>",
+        ],
+    ];
+});
+
+it('handles nested blocks that share a paragraph with breaks', function (): void {
+    $break = '<w:br w:type="page"/>';
+    $body = '<w:p><w:r><w:t>${a}</w:t>' . $break . '<w:t>${b}</w:t>' . $break . '<w:t>${/b}</w:t>' . $break
+        . '<w:t>${/a}</w:t></w:r></w:p>';
+    $own = "<w:p><w:r>$break</w:r></w:p>";
+
+    expect(editBody($body, static fn (Template $document) => $document
+        ->cloneBlock('a', 2, indexed: true)
+        ->keepBlock('b#1')
+        ->removeBlock('b#2')))->toBe(str_repeat($own, 5));
+});
+
+it('does not fill an opening marker next to a break', function (): void {
+    $body = '<w:p><w:r><w:t>${a}</w:t><w:br w:type="page"/><w:t>${b} ${a}</w:t></w:r></w:p>' . paragraph('${/a}');
+    $xml = editBody($body, static fn (Template $document) => $document->setMultipleText(['a' => 'X', 'b' => 'Y']));
+
+    expect(strip_tags($xml))->toBe('${a}Y X${/a}');
+});
 
 it('ignores what cannot be a name', function (string $name): void {
     $body = paragraph('${a}') . paragraph('In') . paragraph('${/a}');

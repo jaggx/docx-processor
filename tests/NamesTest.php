@@ -27,6 +27,11 @@ it('tells placeholders and markers apart', function (string $body, array $placeh
     'same name for both' => [paragraph('${a}') . paragraph('Is ${a}') . paragraph('${/a}'), ['a'], ['a']],
     'digits' => [paragraph('${1}') . paragraph('${2}') . paragraph('${/2}'), ['1'], ['2']],
     'invalid name' => [paragraph('${a b}'), [], []],
+    'page breaks' => [
+        '<w:p><w:r><w:t>${a}</w:t><w:br w:type="page"/><w:t>${b}</w:t></w:r></w:p>' . paragraph('${/a}'),
+        ['b'],
+        ['a'],
+    ],
 ]);
 
 it('lists the names in headers, footers, cells and split runs', function (): void {

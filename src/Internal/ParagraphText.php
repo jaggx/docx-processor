@@ -21,29 +21,77 @@ final class ParagraphText
     /** Run content that takes no space, so a Placeholder can continue after it. */
     private const array INVISIBLE = ['rPr', 'delText', 'lastRenderedPageBreak'];
 
+    /** Stands for a page or column break in the text, and cannot occur in XML itself. */
+    private const string PAGE_BREAK = "\f";
+
     private readonly string $text;
 
     /** @var array<int, Element> the w:t elements by the offset in the text at which they start */
     private readonly array $textElements;
+
+    /** @var list<Element> the page and column breaks, which divide the text into segments */
+    private readonly array $pageBreaks;
+
+    /** @var array<int, true> the segments with a name that is not a Placeholder */
+    private array $ignoredSegments = [];
 
     private readonly Runs $runs;
 
     public function __construct(private readonly WordXml $xml, Element $paragraph)
     {
         $this->runs = new Runs($xml);
-        [$this->text, $this->textElements] = $this->read($paragraph);
+        [$this->text, $this->textElements, $this->pageBreaks] = $this->read($paragraph);
     }
 
     /**
-     * The name in a paragraph with a single Placeholder or Block marker and no other text, apart from spaces around it.
+     * Finds each Placeholder or Block marker with no other text in its segment, apart from spaces around it.
      *
-     * @return array{string, bool}|null the name, and whether it is in a closing marker
+     * @return array<int, array{string, bool}> the name, and whether it is in a closing marker, by segment
      */
-    public function onlyName(): ?array
+    public function loneNames(): array
     {
-        $isMatch = preg_match('~^ *\$\{(/?)(' . self::NAME_PATTERN . ')\} *$~Du', $this->text, $match) === 1;
+        $names = [];
 
-        return $isMatch ? [$match[2], $match[1] !== ''] : null;
+        foreach (explode(self::PAGE_BREAK, $this->text) as $segment => $text) {
+            if (preg_match('~^ *\$\{(/?)(' . self::NAME_PATTERN . ')\} *$~Du', $text, $match) === 1) {
+                $names[$segment] = [$match[2], $match[1] !== ''];
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * Leaves the name in this segment out of the Placeholders.
+     */
+    public function ignoreSegment(int $segment): void
+    {
+        $this->ignoredSegments[$segment] = true;
+    }
+
+    /**
+     * Marks where the paragraph must be split to separate the segments from the breaks around them.
+     *
+     * @param list<int> $segments in the order of the text
+     * @return list<Element> new elements without content, in the order of the document
+     */
+    public function separate(array $segments): array
+    {
+        $places = [];
+
+        foreach ($segments as $segment) {
+            if (isset($this->pageBreaks[$segment - 1])) {
+                $places[] = $place = $this->xml->createElement('t');
+                $this->pageBreaks[$segment - 1]->after($place);
+            }
+
+            if (isset($this->pageBreaks[$segment])) {
+                $places[] = $place = $this->xml->createElement('t');
+                $this->pageBreaks[$segment]->before($place);
+            }
+        }
+
+        return $places;
     }
 
     /**
@@ -116,19 +164,28 @@ final class ParagraphText
         $pattern = '~\$\{(' . self::NAME_PATTERN . ')\}~u';
         preg_match_all($pattern, $this->text, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
 
-        return array_map(
+        $placeholders = array_map(
             static fn (array $match): array => [$match[1][0], $match[0][1], $match[0][1] + strlen($match[0][0])],
             array_reverse($matches),
         );
+
+        return $this->ignoredSegments === [] ? $placeholders : array_values(array_filter(
+            $placeholders,
+            fn (array $placeholder): bool => !isset(
+                $this->ignoredSegments[substr_count($this->text, self::PAGE_BREAK, 0, $placeholder[1])],
+            ),
+        ));
     }
 
     /**
-     * @return array{string, array<int, Element>} the text, and its w:t elements by the offset at which they start
+     * @return array{string, array<int, Element>, list<Element>} the text, its w:t elements by the offset at which they
+     *     start, and the page and column breaks
      */
     private function read(Element $paragraph): array
     {
         $text = '';
         $textElements = [];
+        $pageBreaks = [];
 
         foreach ($this->xml->runContent($paragraph) as $element) {
             if ($element->namespaceURI === WordXml::WORD_NAMESPACE && $element->localName === 't') {
@@ -136,13 +193,19 @@ final class ParagraphText
                     $textElements[strlen($text)] = $element;
                     $text .= $element->textContent;
                 }
+            } elseif (
+                $element->localName === 'br'
+                && in_array(WordXml::attribute($element, 'type'), ['page', 'column'], true)
+            ) {
+                $pageBreaks[] = $element;
+                $text .= self::PAGE_BREAK;
             } elseif (!in_array($element->localName, self::INVISIBLE, true)) {
-                // Tabs, breaks, images and the like: stops a Placeholder from being found across them.
+                // Tabs, line breaks, images and the like: stops a Placeholder from being found across them.
                 $text .= "\n";
             }
         }
 
-        return [$text, $textElements];
+        return [$text, $textElements, $pageBreaks];
     }
 
     /**

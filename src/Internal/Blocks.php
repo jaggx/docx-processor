@@ -15,12 +15,15 @@ final class Blocks
     /** Ranges with a start and an end element that can be in different paragraphs. */
     private const array RANGES = ['bookmark', 'commentRange'];
 
+    private readonly ParagraphSplitter $splitter;
+
     public function __construct(private readonly WordXml $xml)
     {
+        $this->splitter = new ParagraphSplitter($xml);
     }
 
     /**
-     * @return list<Element> the opening marker paragraph of each complete Block
+     * @return list<array{Element, int}> the paragraph and segment of the opening marker of each complete Block
      */
     public function openings(): array
     {
@@ -48,7 +51,11 @@ final class Blocks
     {
         $blocks = $this->find($name);
 
-        foreach ($blocks as [$opening, $closing]) {
+        if ($this->separateMarkers($blocks)) {
+            $blocks = $this->find($name);
+        }
+
+        foreach ($blocks as [[$opening], [$closing]]) {
             $this->replace($opening, $closing, $count, $indexed);
         }
 
@@ -56,9 +63,40 @@ final class Blocks
     }
 
     /**
+     * Gives the markers that share a paragraph with page or column breaks a paragraph of their own.
+     *
+     * @param array<int, array{array{Element, int}, array{Element, int}, string}> $blocks
+     * @return bool whether a paragraph was split
+     */
+    private function separateMarkers(array $blocks): bool
+    {
+        $paragraphs = [];
+        $segments = [];
+
+        foreach ($blocks as [$opening, $closing]) {
+            foreach ([$opening, $closing] as [$paragraph, $segment]) {
+                $id = spl_object_id($paragraph);
+                $paragraphs[$id] = $paragraph;
+                $segments[$id][] = $segment;
+            }
+        }
+
+        $isSplit = false;
+
+        foreach ($paragraphs as $id => $paragraph) {
+            sort($segments[$id]);
+            $places = new ParagraphText($this->xml, $paragraph)->separate($segments[$id]);
+            $this->splitter->split($paragraph, $places);
+            $isSplit = $isSplit || $places !== [];
+        }
+
+        return $isSplit;
+    }
+
+    /**
      * @param string|null $name only the Blocks with this name, or null for all Blocks
-     * @return array<int, array{Element, Element, string}> the marker paragraphs and name of each complete Block, inner
-     *     Blocks first, by the position of the opening marker
+     * @return array<int, array{array{Element, int}, array{Element, int}, string}> the paragraph and segment of both
+     *     markers and the name of each complete Block, inner Blocks first, by the position of the opening marker
      */
     private function find(?string $name = null): array
     {
@@ -70,29 +108,43 @@ final class Blocks
         $blocks = [];
         $openings = [];
 
-        foreach ($this->xml->paragraphs() as $position => $paragraph) {
-            [$found, $isClosing] = new ParagraphText($this->xml, $paragraph)->onlyName() ?? [null, false];
-
-            if ($found === null || ($name !== null && $found !== $name)) {
-                continue;
-            }
-
+        foreach ($this->markers($name) as $position => [$paragraph, $segment, $found, $isClosing]) {
             if (!$isClosing) {
-                $openings[$found][$position] = $paragraph;
+                $openings[$found][$position] = [$paragraph, $segment];
             } else {
                 $opening = array_find_key(
                     array_reverse($openings[$found] ?? [], true),
-                    static fn (Element $opening): bool => $opening->parentNode === $paragraph->parentNode,
+                    static fn (array $opening): bool => $opening[0]->parentNode === $paragraph->parentNode,
                 );
 
                 if ($opening !== null) {
-                    $blocks[$opening] = [$openings[$found][$opening], $paragraph, $found];
+                    $blocks[$opening] = [$openings[$found][$opening], [$paragraph, $segment], $found];
                     unset($openings[$found][$opening]);
                 }
             }
         }
 
         return $blocks;
+    }
+
+    /**
+     * @param string|null $name only the markers with this name, or null for all markers
+     * @return list<array{Element, int, string, bool}> the paragraph, segment and name of everything that can be a
+     *     marker, and whether it is a closing one, in the order of the document
+     */
+    private function markers(?string $name): array
+    {
+        $markers = [];
+
+        foreach ($this->xml->paragraphs() as $paragraph) {
+            foreach (new ParagraphText($this->xml, $paragraph)->loneNames() as $segment => [$found, $isClosing]) {
+                if ($name === null || $found === $name) {
+                    $markers[] = [$paragraph, $segment, $found, $isClosing];
+                }
+            }
+        }
+
+        return $markers;
     }
 
     /**

@@ -214,7 +214,8 @@ final class Template
      * Replaces every Block with this name, markers included, with $count copies of its content.
      *
      * With $indexed, every name in the first Clone gets "#1" appended, in the second "#2", and so on.
-     * A Block's markers are each alone in a paragraph, in the same body, cell, text box, header or footer.
+     * A Block's markers are each alone in a paragraph, apart from page and column breaks, and in the same body, cell,
+     * text box, header or footer. A break between the markers is content.
      * A name without such a Block is ignored.
      *
      * @throws InvalidArgument if the count is negative

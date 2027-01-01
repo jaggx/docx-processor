@@ -137,7 +137,7 @@ $document->insertTable('prices', $table);
 
 ### Blocks
 
-A block is the content between two markers, each alone in its own paragraph:
+A block is the content between two markers, each alone in its own paragraph, apart from page breaks:
 
 ```text
 ${item}

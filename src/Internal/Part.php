@@ -115,7 +115,8 @@ final class Part
 
     /**
      * @param array<mixed>|null $values the values by name, or null for all names
-     * @return iterable<Element, ParagraphText> the text by paragraph, without the opening markers with these names
+     * @return iterable<Element, ParagraphText> the text by paragraph, where the opening markers with these
+     *     names are ignored
      */
     private function fillableParagraphs(?array $values = null): iterable
     {
@@ -123,14 +124,15 @@ final class Part
 
         foreach ($this->xml->paragraphs() as $paragraph) {
             $text = new ParagraphText($this->xml, $paragraph);
-            [$name, $isClosing] = $text->onlyName() ?? [null, false];
 
-            // Finding the Blocks reads every paragraph, so it waits until one can be an opening marker.
-            if ($name !== null && !$isClosing && ($values === null || isset($values[$name]))) {
-                $openings ??= $this->blocks->openings();
+            foreach ($text->loneNames() as $segment => [$name, $isClosing]) {
+                // Finding the Blocks reads every paragraph, so it waits until one can have an opening marker.
+                if (!$isClosing && ($values === null || isset($values[$name]))) {
+                    $openings ??= $this->blocks->openings();
 
-                if (in_array($paragraph, $openings, true)) {
-                    continue;
+                    if (in_array([$paragraph, $segment], $openings, true)) {
+                        $text->ignoreSegment($segment);
+                    }
                 }
             }
 
