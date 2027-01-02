@@ -27,7 +27,7 @@ it('turns formatting on', function (RichText $value, string $expected): void {
     'bold' => [RichText::create()->add('X', bold: true), '<w:b/><w:bCs/>'],
     'italic' => [RichText::create()->add('X', italic: true), '<w:i/><w:iCs/>'],
     'underline' => [RichText::create()->add('X', underline: true), '<w:u w:val="single"/>'],
-    'colour with #' => [RichText::create()->add('X', color: '#c00000'), '<w:color w:val="C00000"/>'],
+    'color with #' => [RichText::create()->add('X', color: '#c00000'), '<w:color w:val="C00000"/>'],
     'size' => [RichText::create()->add('X', size: 12), '<w:sz w:val="24"/><w:szCs w:val="24"/>'],
 ]);
 
@@ -106,7 +106,7 @@ it('works when the document uses another prefix or none', function (string $pref
     'no prefix' => ['', 'xmlns="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'],
 ]);
 
-it('rejects a colour that is not six hex digits', function (string $color): void {
+it('rejects a color that is not six hex digits', function (string $color): void {
     RichText::create()->add('X', color: $color);
 })->with(['red', '#FFF', '', '##C00000', "C00000\n", 'GGGGGG'])->throws(InvalidArgument::class);
 

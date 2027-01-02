@@ -9,15 +9,18 @@ namespace Jaggx\DocxProcessor\Format;
  */
 final readonly class Borders
 {
-    /**
-     * @internal
-     */
     private function __construct(
+        /** @internal */
         public ?Border $top,
+        /** @internal */
         public ?Border $right,
+        /** @internal */
         public ?Border $bottom,
+        /** @internal */
         public ?Border $left,
+        /** @internal */
         public ?Border $insideHorizontal,
+        /** @internal */
         public ?Border $insideVertical,
     ) {
     }

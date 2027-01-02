@@ -16,14 +16,17 @@ use Jaggx\DocxProcessor\Internal\Image\ImageFile;
 final readonly class Image
 {
     /**
-     * @internal
      * @param Length|null $width null if the height is null too
      * @param Length|null $height null if the width is null too
      */
     private function __construct(
+        /** @internal */
         public ImageFile $file,
+        /** @internal */
         public ?Length $width,
+        /** @internal */
         public ?Length $height,
+        /** @internal */
         public string $description,
     ) {
     }
@@ -67,7 +70,7 @@ final readonly class Image
         $scaledHeight = $height ?? $width?->times($pixelHeight / $pixelWidth);
 
         if ($scaledWidth?->value === 0 || $scaledHeight?->value === 0) {
-            throw new InvalidArgument('The width and height of an image must be more than 0.');
+            throw new InvalidArgument('The width and height of an image must be above 0.');
         }
 
         return new self($file, $scaledWidth, $scaledHeight, $description);
@@ -87,7 +90,7 @@ final readonly class Image
         $bytes = base64_decode((string) preg_replace('~^\s*data:[^,]*;base64,~i', '', $base64), true);
 
         if ($bytes === false) {
-            throw new InvalidArgument('The image is not valid base64.');
+            throw new InvalidArgument('The base64 of an image must be valid.');
         }
 
         return self::fromBytes($bytes, $width, $height, $description);

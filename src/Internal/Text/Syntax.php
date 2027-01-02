@@ -56,13 +56,13 @@ final readonly class Syntax
 
         if (preg_match('~^[' . self::NAME_CHARACTERS . '#]+$~Du', $closingBlockPrefix) === 1) {
             throw new InvalidArgument(
-                "The closing block prefix \"$closingBlockPrefix\" needs a character that cannot be in a name.",
+                "The closing block prefix needs a character that cannot be in a name, unlike \"$closingBlockPrefix\".",
             );
         }
 
         if (preg_match($this->placeholderPattern, $openingDelimiter . $closingBlockPrefix . '1' . $closingDelimiter)) {
             throw new InvalidArgument(
-                "The closing block prefix \"$closingBlockPrefix\" creates a placeholder inside the closing marker.",
+                "The closing block prefix must not create a placeholder in the marker, unlike \"$closingBlockPrefix\".",
             );
         }
     }
@@ -76,7 +76,7 @@ final readonly class Syntax
 
         if (preg_match('~[' . self::NAME_CHARACTERS . '#]~u', $delimiter) === 1) {
             throw new InvalidArgument(
-                "The $argument \"$delimiter\" contains a letter, a digit, \"_\", \".\", \"-\" or \"#\".",
+                "The $argument must not have a letter, digit, \"_\", \".\", \"-\" or \"#\", unlike \"$delimiter\".",
             );
         }
     }

@@ -27,7 +27,7 @@ final readonly class TextPiece
     }
 
     /**
-     * @throws InvalidArgument if the colour or size is not possible
+     * @throws InvalidArgument if the color or size is not possible
      */
     public static function create(
         string $text,
@@ -83,7 +83,7 @@ final readonly class TextPiece
         if (!($size >= 1 && $size <= 1638) || floor($size * 2) !== (float) ($size * 2)) {
             $size = var_export($size, true);
 
-            throw new InvalidArgument("The size $size is not between 1 and 1638 points in steps of 0.5.");
+            throw new InvalidArgument("A size must be between 1 and 1638 points in steps of 0.5, not $size.");
         }
 
         return (string) (int) ($size * 2);

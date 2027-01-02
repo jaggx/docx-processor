@@ -18,17 +18,24 @@ use Jaggx\DocxProcessor\Internal\Text\TextPiece;
 final readonly class Cell
 {
     /**
-     * @internal
      * @param list<list<TextPiece>> $paragraphs
      */
     private function __construct(
+        /** @internal */
         public array $paragraphs,
+        /** @internal */
         public int $columnSpan,
+        /** @internal */
         public int $rowSpan,
+        /** @internal */
         public ?Align $align,
+        /** @internal */
         public ?VerticalAlign $verticalAlign,
+        /** @internal */
         public ?string $background,
+        /** @internal */
         public ?Borders $borders,
+        /** @internal */
         public ?Padding $padding,
     ) {
     }

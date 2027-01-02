@@ -35,7 +35,7 @@ final class RichText
      *
      * @param string|null $color six hex digits, with or without a leading "#"
      * @param int|float|null $size in points, from 1 to 1638 in steps of 0.5
-     * @throws InvalidArgument if the colour or size is not possible
+     * @throws InvalidArgument if the color or size is not possible
      */
     public function add(
         string $text,
@@ -51,13 +51,13 @@ final class RichText
     /**
      * Adds a link to an address outside the document, with the same text and formatting options as add().
      *
-     * It gets the "Hyperlink" style of the template, if there is one and the Placeholder has no character style.
+     * It gets the "Hyperlink" style of the Template, if there is one and the Placeholder has no character style.
      * Every scheme is accepted, so check addresses that come from users.
      *
      * @param string $url with its scheme, such as "https:" or "mailto:"
      * @param string|null $color six hex digits, with or without a leading "#"
      * @param int|float|null $size in points, from 1 to 1638 in steps of 0.5
-     * @throws InvalidArgument if the address, colour or size is not possible
+     * @throws InvalidArgument if the address, color or size is not possible
      */
     public function addLink(
         string $text,

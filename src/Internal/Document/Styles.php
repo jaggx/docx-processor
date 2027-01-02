@@ -15,8 +15,7 @@ use Jaggx\DocxProcessor\Internal\Package\Package;
  */
 final class Styles
 {
-    private const string RELATIONSHIP_TYPE
-        = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles';
+    private const string RELATIONSHIP_TYPE = Package::RELATIONSHIP_TYPE_PREFIX . 'styles';
 
     private const string EMPTY_STYLES = '<w:styles xmlns:w="' . WordXml::WORD_NAMESPACE . '"/>';
 

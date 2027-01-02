@@ -12,11 +12,12 @@ use Jaggx\DocxProcessor\Exception\InvalidArgument;
 final readonly class Percentage
 {
     /**
-     * @internal
      * @param int $value in fiftieths of a percent
      */
-    private function __construct(public int $value)
-    {
+    private function __construct(
+        /** @internal */
+        public int $value,
+    ) {
     }
 
     /**
@@ -26,7 +27,9 @@ final readonly class Percentage
     {
         // Written so that NAN fails too.
         if (!($percentage >= 0 && $percentage <= 100)) {
-            throw new InvalidArgument('A percentage must be between 0 and 100.');
+            $percentage = var_export($percentage, true);
+
+            throw new InvalidArgument("A percentage must be between 0 and 100, not $percentage.");
         }
 
         return new self((int) round($percentage * 50));

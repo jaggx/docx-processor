@@ -10,7 +10,7 @@ use Jaggx\DocxProcessor\Internal\Document\InsertedContent;
 use Jaggx\DocxProcessor\Internal\Document\WordXml;
 
 /**
- * Splits paragraphs, to start a new one or to put block content, such as a list or a table, in between.
+ * Splits paragraphs, to start a new one or to put content such as a list or a table in between.
  *
  * @internal
  */
@@ -105,7 +105,7 @@ final class ParagraphSplitter
 
         foreach ($texts as $text) {
             if (!$this->hasContent($text)) {
-                $this->mergeIntoNeighbour($text, $text === $lastText);
+                $this->mergeIntoNeighbor($text, $text === $lastText);
             }
         }
 
@@ -272,9 +272,9 @@ final class ParagraphSplitter
     /**
      * Removes a paragraph without content if possible, and keeps its bookmarks and the like in the content next to it.
      */
-    private function mergeIntoNeighbour(Element $paragraph, bool $intoPrevious): void
+    private function mergeIntoNeighbor(Element $paragraph, bool $intoPrevious): void
     {
-        $neighbour = $intoPrevious ? $paragraph->previousElementSibling : $paragraph->nextElementSibling;
+        $neighbor = $intoPrevious ? $paragraph->previousElementSibling : $paragraph->nextElementSibling;
 
         if (!$this->xml->removeEmptyParagraph($paragraph)) {
             return;
@@ -282,13 +282,13 @@ final class ParagraphSplitter
 
         $rest = $this->xml->elements('*[not(self::w:pPr)]', $paragraph);
 
-        if ($neighbour !== null && $rest !== []) {
-            $neighbour = $this->paragraphIn($neighbour, $intoPrevious);
+        if ($neighbor !== null && $rest !== []) {
+            $neighbor = $this->paragraphIn($neighbor, $intoPrevious);
 
             if ($intoPrevious) {
-                $neighbour->append(...$rest);
+                $neighbor->append(...$rest);
             } else {
-                $this->xml->properties($neighbour, 'pPr')->after(...$rest);
+                $this->xml->properties($neighbor, 'pPr')->after(...$rest);
             }
         }
     }

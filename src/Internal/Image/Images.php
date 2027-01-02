@@ -21,7 +21,7 @@ final class Images
     private const string PICTURE_NAMESPACE = 'http://schemas.openxmlformats.org/drawingml/2006/picture';
 
     /** Drawings are measured in English Metric Units. */
-    private const int EMU_PER_TWIP = 635;
+    public const int EMU_PER_TWIP = 635;
 
     /** At 96 pixels per inch. */
     private const int EMU_PER_PIXEL = 9525;

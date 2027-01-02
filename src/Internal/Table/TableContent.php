@@ -30,9 +30,6 @@ final class TableContent implements InsertedContent
     /** The width of the grid of a table with a relative width, in twips: about the text width of an A4 page. */
     private const int NOMINAL_WIDTH = 9000;
 
-    /** The width of a table in fiftieths of a percent, for the relative widths of its cells. */
-    private const int FULL_WIDTH = 5000;
-
     private readonly bool $hasRelativeWidth;
 
     /**
@@ -192,7 +189,7 @@ final class TableContent implements InsertedContent
     private function createCellProperties(TableSlot $slot): Element
     {
         $cell = $slot->cell;
-        $total = $this->hasRelativeWidth ? self::FULL_WIDTH : $this->table->width->value;
+        $total = $this->hasRelativeWidth ? WordXml::FULL_WIDTH : $this->table->width->value;
         $width = $this->layout->width($slot->column, $cell->columnSpan, $total);
         $properties = $this->xml->createElement(
             'tcPr',

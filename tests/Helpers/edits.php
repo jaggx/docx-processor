@@ -9,7 +9,7 @@ use Jaggx\DocxProcessor\Content\Table;
 use Jaggx\DocxProcessor\Template;
 
 /**
- * Saves the document, checks the parts that differ from the template and returns the path.
+ * Saves the document, checks the parts that differ from the Template and returns the path.
  */
 function save(Template $document, string $template): string
 {

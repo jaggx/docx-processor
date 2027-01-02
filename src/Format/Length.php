@@ -14,11 +14,12 @@ final readonly class Length
     private const int MAX_INCHES = 22;
 
     /**
-     * @internal
      * @param int $value in twips
      */
-    private function __construct(public int $value)
-    {
+    private function __construct(
+        /** @internal */
+        public int $value,
+    ) {
     }
 
     /**
@@ -26,7 +27,7 @@ final readonly class Length
      */
     public static function cm(int|float $length): self
     {
-        return self::inches($length / 2.54);
+        return self::from($length, 2.54, 'cm');
     }
 
     /**
@@ -34,7 +35,7 @@ final readonly class Length
      */
     public static function mm(int|float $length): self
     {
-        return self::inches($length / 25.4);
+        return self::from($length, 25.4, 'mm');
     }
 
     /**
@@ -42,7 +43,7 @@ final readonly class Length
      */
     public static function points(int|float $length): self
     {
-        return self::inches($length / 72);
+        return self::from($length, 72, 'points');
     }
 
     /**
@@ -50,12 +51,7 @@ final readonly class Length
      */
     public static function inches(int|float $length): self
     {
-        // Written so that NAN fails too.
-        if (!($length >= 0 && $length <= self::MAX_INCHES)) {
-            throw new InvalidArgument('A length must be between 0 and ' . self::MAX_INCHES . ' inches (55.88 cm).');
-        }
-
-        return new self((int) round($length * self::TWIPS_PER_INCH));
+        return self::from($length, 1, 'inches');
     }
 
     /**
@@ -65,5 +61,24 @@ final readonly class Length
     public function times(float $factor): self
     {
         return self::inches($this->value / self::TWIPS_PER_INCH * $factor);
+    }
+
+    /**
+     * @param string $unit what an error calls the unit
+     * @throws InvalidArgument if the length is negative or more than 22 inches
+     */
+    private static function from(int|float $length, int|float $unitsPerInch, string $unit): self
+    {
+        $inches = $length / $unitsPerInch;
+
+        // Written so that NAN fails too.
+        if (!($inches >= 0 && $inches <= self::MAX_INCHES)) {
+            $limit = round(self::MAX_INCHES * $unitsPerInch, 2);
+            $length = var_export($length, true);
+
+            throw new InvalidArgument("A length must be between 0 and $limit $unit, not $length.");
+        }
+
+        return new self((int) round($inches * self::TWIPS_PER_INCH));
     }
 }

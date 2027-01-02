@@ -16,8 +16,6 @@ use Jaggx\DocxProcessor\Internal\Document\WordXml;
  */
 final readonly class TextBoxSpace
 {
-    private const int EMU_PER_TWIP = 635;
-
     /** The padding in Word if the text box does not set it, in twips. */
     private const array DEFAULT_PADDING = ['l' => 144, 't' => 72, 'r' => 144, 'b' => 72];
 
@@ -67,12 +65,12 @@ final readonly class TextBoxSpace
 
         foreach (self::DEFAULT_PADDING as $side => $default) {
             $value = $properties?->getAttribute($side . 'Ins') ?? '';
-            $padding[$side] = is_numeric($value) ? (int) ($value / self::EMU_PER_TWIP) : $default;
+            $padding[$side] = is_numeric($value) ? (int) ($value / Images::EMU_PER_TWIP) : $default;
         }
 
         $groups = $this->xml->elements('ancestor::*/wpg:grpSpPr/a:xfrm', $shape);
         $length = function (string $side) use ($size, $groups): float {
-            $length = (float) $size?->getAttribute($side) / self::EMU_PER_TWIP;
+            $length = (float) $size?->getAttribute($side) / Images::EMU_PER_TWIP;
 
             foreach ($groups as $group) {
                 $outer = (float) ($this->xml->elements('a:ext', $group)[0] ?? null)?->getAttribute($side);

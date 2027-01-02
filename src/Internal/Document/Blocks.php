@@ -47,7 +47,7 @@ final class Blocks
     }
 
     /**
-     * Replaces every Block with this name, markers included, with copies of its content.
+     * Replaces every Block with this name, markers included, with Clones of its content.
      *
      * @param int<0, max> $count
      * @return bool whether there was such a Block

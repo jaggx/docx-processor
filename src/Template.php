@@ -252,7 +252,7 @@ final class Template
     }
 
     /**
-     * Replaces every Block with this name, markers included, with $count copies of its content.
+     * Replaces every Block with this name, markers included, with $count Clones of its content.
      *
      * With $indexed, every name in the first Clone gets "#1" appended, in the second "#2", and so on.
      * A Block's markers are each alone in a paragraph, apart from page and column breaks, and in the same body, cell,
@@ -264,7 +264,7 @@ final class Template
     public function cloneBlock(string $name, int $count, bool $indexed = false): self
     {
         if ($count < 0) {
-            throw new InvalidArgument("A Block cannot be cloned $count times.");
+            throw new InvalidArgument("A block must be cloned 0 or more times, not $count.");
         }
 
         foreach ($this->parts as $part) {

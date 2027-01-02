@@ -27,7 +27,7 @@ it('lays out spans', function (array $rows, string $expected): void {
         fn () => [[Cell::create('1', columnSpan: 2, rowSpan: 2), '2'], ['3']],
         "(2)(restart)1|2\n(2)(continue)|3",
     ],
-    'neighbouring row spans' => [
+    'neighboring row spans' => [
         fn () => [[Cell::create('1', rowSpan: 2), Cell::create('2', rowSpan: 2)], [], ['3', '4']],
         "(restart)1|(restart)2\n(continue)|(continue)\n3|4",
     ],

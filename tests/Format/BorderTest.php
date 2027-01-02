@@ -10,5 +10,5 @@ it('rejects what is not possible', function (Closure $create): void {
 })->with([
     'width' => [fn () => Border::create(width: 13)],
     'width in between' => [fn () => Border::create(width: 0.3)],
-    'colour' => [fn () => Border::create(color: 'red')],
+    'color' => [fn () => Border::create(color: 'red')],
 ]);

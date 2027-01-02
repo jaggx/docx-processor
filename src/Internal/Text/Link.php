@@ -52,7 +52,9 @@ final readonly class Link
         );
 
         if (preg_match(self::URI, $encoded) !== 1) {
-            throw new InvalidArgument("The address \"$url\" is not a valid URL with a scheme, such as \"https:\".");
+            throw new InvalidArgument(
+                "The address of a link must be a valid URL with a scheme, such as \"https:\", not \"$url\".",
+            );
         }
 
         return new self($encoded);

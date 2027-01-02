@@ -21,13 +21,14 @@ final class Package
 
     public const string MAIN_CONTENT_TYPE = self::CONTENT_TYPE_PREFIX . 'document.main+xml';
 
+    public const string RELATIONSHIP_TYPE_PREFIX
+        = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/';
+
     private const string CONTENT_TYPES_NAME = '[Content_Types].xml';
 
-    private const string IMAGE_RELATIONSHIP_TYPE
-        = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image';
+    private const string IMAGE_RELATIONSHIP_TYPE = self::RELATIONSHIP_TYPE_PREFIX . 'image';
 
-    private const string LINK_RELATIONSHIP_TYPE
-        = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink';
+    private const string LINK_RELATIONSHIP_TYPE = self::RELATIONSHIP_TYPE_PREFIX . 'hyperlink';
 
     private bool $hasNewParts = false;
 
@@ -280,7 +281,7 @@ final class Package
 
     /**
      * @param TemporaryFile|null $source null if it could not be written
-     * @param string $template what an error calls the template
+     * @param string $template what an error calls the Template
      */
     private static function from(?TemporaryFile $source, string $template): self
     {

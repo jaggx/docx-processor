@@ -19,9 +19,6 @@ final class ImageSpace
     /** The padding of a cell in Word if nothing sets it, in twips. */
     private const int DEFAULT_PADDING = 108;
 
-    /** A whole in fiftieths of a percent. */
-    private const int FULL_WIDTH = 5000;
-
     private readonly TextBoxSpace $textBoxSpace;
 
     /**
@@ -111,7 +108,7 @@ final class ImageSpace
 
         $width = match (true) {
             str_ends_with($value, '%') => (int) ((float) $value / 100 * $whole),
-            $type === 'pct' => (int) ((float) $value / self::FULL_WIDTH * $whole),
+            $type === 'pct' => (int) ((float) $value / WordXml::FULL_WIDTH * $whole),
             $type === 'dxa', $type === '' => (int) $value,
             default => 0,
         };

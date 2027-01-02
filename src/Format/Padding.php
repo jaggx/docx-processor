@@ -9,13 +9,14 @@ namespace Jaggx\DocxProcessor\Format;
  */
 final readonly class Padding
 {
-    /**
-     * @internal
-     */
     private function __construct(
+        /** @internal */
         public ?Length $top,
+        /** @internal */
         public ?Length $right,
+        /** @internal */
         public ?Length $bottom,
+        /** @internal */
         public ?Length $left,
     ) {
     }

@@ -16,8 +16,7 @@ use Jaggx\DocxProcessor\Internal\Package\Package;
  */
 final class Numbering
 {
-    private const string RELATIONSHIP_TYPE
-        = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering';
+    private const string RELATIONSHIP_TYPE = Package::RELATIONSHIP_TYPE_PREFIX . 'numbering';
 
     private const string CONTENT_TYPE = Package::CONTENT_TYPE_PREFIX . 'numbering+xml';
 
@@ -35,7 +34,7 @@ final class Numbering
     private ?int $numberedDefinition = null;
 
     /**
-     * @param string|null $name the name of the part, or null if the template does not have one
+     * @param string|null $name the name of the part, or null if the Template does not have one
      */
     private function __construct(
         private readonly Package $package,

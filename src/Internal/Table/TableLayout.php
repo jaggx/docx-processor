@@ -34,13 +34,15 @@ final readonly class TableLayout
         [$rows, $columnCount] = self::place($table->rows);
 
         if ($columnCount > self::MAX_COLUMNS) {
-            throw new InvalidArgument('A table cannot have more than ' . self::MAX_COLUMNS . ' columns.');
+            throw new InvalidArgument('A table must have at most ' . self::MAX_COLUMNS . " columns, not $columnCount.");
         }
 
         $widths = $table->columnWidths;
 
         if ($columnCount > 0 && $widths !== [] && count($widths) !== $columnCount) {
-            throw new InvalidArgument('The table has ' . count($widths) . " column widths for $columnCount columns.");
+            throw new InvalidArgument(
+                "A table with $columnCount columns must have as many column widths, not " . count($widths) . '.',
+            );
         }
 
         $this->rows = array_map(static fn (array $slots): array => self::fill($slots, $columnCount), $rows);

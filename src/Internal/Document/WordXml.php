@@ -36,6 +36,9 @@ final class WordXml
     public const string RELATIONSHIP_NAMESPACE
         = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 
+    /** A relative width of 100%, in fiftieths of a percent. */
+    public const int FULL_WIDTH = 5000;
+
     /** The elements that make up the text of a container. The others are properties and range markup. */
     private const array BLOCK_LEVEL = ['p', 'tbl', 'sdt', 'customXml', 'altChunk'];
 
@@ -217,8 +220,8 @@ final class WordXml
      */
     private function needsParagraph(Element $paragraph): bool
     {
-        $previous = self::neighbour($paragraph, true);
-        $next = self::neighbour($paragraph, false);
+        $previous = self::neighbor($paragraph, true);
+        $next = self::neighbor($paragraph, false);
 
         // Word merges tables that touch, and a cell must end with a paragraph.
         return (($previous === null || $previous->localName === 'tbl')
@@ -291,7 +294,7 @@ final class WordXml
     /**
      * @return Element|null the nearest paragraph, table or the like before or after the paragraph
      */
-    private static function neighbour(Element $paragraph, bool $isBefore): ?Element
+    private static function neighbor(Element $paragraph, bool $isBefore): ?Element
     {
         $element = $paragraph;
 

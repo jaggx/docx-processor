@@ -50,7 +50,7 @@ final readonly class ImageFile
         [$extension, $contentType] = self::FORMATS[$type] ?? [null, null];
 
         if ($extension === null || $contentType === null || $width < 1 || $height < 1) {
-            throw new InvalidArgument('The image is not a valid PNG, JPEG or GIF file.');
+            throw new InvalidArgument('An image must be a valid PNG, JPEG or GIF file.');
         }
 
         [$rotation, $isMirrored] = match ($type === IMAGETYPE_JPEG ? JpegOrientation::read($content) : 1) {
