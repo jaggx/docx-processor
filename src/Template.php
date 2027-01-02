@@ -18,12 +18,12 @@ use Jaggx\DocxProcessor\Internal\Document\InsertedContent;
 use Jaggx\DocxProcessor\Internal\Document\Part;
 use Jaggx\DocxProcessor\Internal\Document\Styles;
 use Jaggx\DocxProcessor\Internal\Document\WordXml;
-use Jaggx\DocxProcessor\Internal\Image\ImageFile;
 use Jaggx\DocxProcessor\Internal\Image\Images;
 use Jaggx\DocxProcessor\Internal\Image\Sections;
 use Jaggx\DocxProcessor\Internal\Image\TextArea;
 use Jaggx\DocxProcessor\Internal\Lists\ListContent;
 use Jaggx\DocxProcessor\Internal\Lists\Numbering;
+use Jaggx\DocxProcessor\Internal\Package\ChangedPart;
 use Jaggx\DocxProcessor\Internal\Package\Package;
 use Jaggx\DocxProcessor\Internal\Table\TableContent;
 use Jaggx\DocxProcessor\Internal\Text\Links;
@@ -295,7 +295,7 @@ final class Template
      */
     public function saveAs(string $path): self
     {
-        $this->package->save($path, ...$this->changes());
+        $this->package->save($path, $this->changedParts());
 
         return $this;
     }
@@ -307,7 +307,7 @@ final class Template
      */
     public function toBytes(): string
     {
-        return $this->package->toBytes(...$this->changes());
+        return $this->package->toBytes($this->changedParts());
     }
 
     private static function from(Package $package, Syntax $syntax): self
@@ -335,22 +335,13 @@ final class Template
     }
 
     /**
-     * @return array{
-     *     array<string, string>,
-     *     array<string, array<string, ImageFile>>,
-     *     array<string, array<string, string>>,
-     * } the content of the changed parts, and the images and links in them by relationship ID, all by the name of the
-     *     part
+     * @return array<string, ChangedPart> the changed and new parts by their name in the zip
      */
-    private function changes(): array
+    private function changedParts(): array
     {
-        $changedParts = array_filter($this->parts, static fn (Part $part): bool => $part->changed);
-        $files = array_map(static fn (Part $part): string => $part->toXml(), $changedParts);
-        $images = array_map(static fn (Part $part): array => $part->images(), $changedParts);
+        $parts = array_map(static fn (Part $part): ?ChangedPart => $part->changes(), $this->parts);
 
-        $links = array_map(static fn (Part $part): array => $part->links(), $changedParts);
-
-        return [$files + $this->numbering->changedParts(), $images, $links];
+        return array_filter($parts) + $this->numbering->changedParts();
     }
 
     /**

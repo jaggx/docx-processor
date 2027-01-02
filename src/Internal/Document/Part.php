@@ -7,8 +7,8 @@ namespace Jaggx\DocxProcessor\Internal\Document;
 use Closure;
 use Dom\Element;
 use Jaggx\DocxProcessor\Content\Image;
-use Jaggx\DocxProcessor\Internal\Image\ImageFile;
 use Jaggx\DocxProcessor\Internal\Image\Images;
+use Jaggx\DocxProcessor\Internal\Package\ChangedPart;
 use Jaggx\DocxProcessor\Internal\Text\Links;
 use Jaggx\DocxProcessor\Internal\Text\ParagraphSplitter;
 use Jaggx\DocxProcessor\Internal\Text\ParagraphText;
@@ -23,7 +23,7 @@ use Jaggx\DocxProcessor\Internal\Text\TextPiece;
  */
 final class Part
 {
-    public private(set) bool $changed = false;
+    private bool $isChanged = false;
 
     private readonly Runs $runs;
 
@@ -42,9 +42,14 @@ final class Part
         $this->blocks = new Blocks($xml, $syntax, $this->runs, $this->splitter);
     }
 
-    public function toXml(): string
+    /**
+     * @return ChangedPart|null null if the part has not changed
+     */
+    public function changes(): ?ChangedPart
     {
-        return $this->xml->toString();
+        return $this->isChanged
+            ? new ChangedPart($this->xml->toString(), $this->images->used(), $this->links->used())
+            : null;
     }
 
     /**
@@ -80,7 +85,7 @@ final class Part
             if ($breaks !== null) {
                 $this->splitter->separateLinks($paragraph);
                 $this->splitter->split($paragraph, $breaks);
-                $this->changed = true;
+                $this->isChanged = true;
             }
         }
     }
@@ -99,7 +104,7 @@ final class Part
 
         foreach ($this->fillableParagraphs($contents) as $paragraph => $text) {
             if ($this->splitter->insert($paragraph, $text->isolate($contents))) {
-                $this->changed = true;
+                $this->isChanged = true;
             }
         }
     }
@@ -112,26 +117,9 @@ final class Part
         foreach ($this->fillableParagraphs($images) as $paragraph => $text) {
             foreach ($text->isolate($images) as [$run, $image]) {
                 $this->images->insert($paragraph, $run, $image);
-                $this->changed = true;
+                $this->isChanged = true;
             }
         }
-    }
-
-    /**
-     * @return array<string, ImageFile> the images that were set and are still in the document, by relationship ID
-     */
-    public function images(): array
-    {
-        return $this->images->used();
-    }
-
-    /**
-     * @return array<string, string> the addresses of the links that were added and are still in the document, by
-     *     relationship ID
-     */
-    public function links(): array
-    {
-        return $this->links->used();
     }
 
     /**
@@ -140,7 +128,7 @@ final class Part
     public function cloneBlock(string $name, int $count, bool $indexed): void
     {
         if ($this->blocks->clone($name, $count, $indexed)) {
-            $this->changed = true;
+            $this->isChanged = true;
         }
     }
 

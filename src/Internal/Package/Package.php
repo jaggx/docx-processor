@@ -6,7 +6,6 @@ namespace Jaggx\DocxProcessor\Internal\Package;
 
 use Jaggx\DocxProcessor\Exception\CannotSaveDocument;
 use Jaggx\DocxProcessor\Exception\InvalidTemplate;
-use Jaggx\DocxProcessor\Internal\Image\ImageFile;
 use ZipArchive;
 
 /**
@@ -137,19 +136,17 @@ final class Package
     }
 
     /**
-     * Writes a copy of the package with these files changed or added.
+     * Writes a copy of the package with these parts.
      *
-     * @param array<string, string> $files the content by name
-     * @param array<string, array<string, ImageFile>> $images the images by relationship ID, by the part that has them
-     * @param array<string, array<string, string>> $links the addresses by relationship ID, by the part that has them
+     * @param array<string, ChangedPart> $parts the changed and new parts by name
      * @throws CannotSaveDocument if the output cannot be written; no partial output is left behind
      */
-    public function save(string $path, array $files, array $images = [], array $links = []): void
+    public function save(string $path, array $parts): void
     {
         // Written next to the output, so that the rename stays on one filesystem and is atomic.
         $temporaryPath = $path . '.' . bin2hex(random_bytes(8)) . '.tmp';
 
-        if (!$this->write($temporaryPath, $files, $images, $links) || !@rename($temporaryPath, $path)) {
+        if (!$this->write($temporaryPath, $parts) || !@rename($temporaryPath, $path)) {
             @unlink($temporaryPath);
 
             throw new CannotSaveDocument("The document could not be saved to \"$path\".");
@@ -159,15 +156,13 @@ final class Package
     /**
      * Returns what save() would write.
      *
-     * @param array<string, string> $files the content by name
-     * @param array<string, array<string, ImageFile>> $images the images by relationship ID, by the part that has them
-     * @param array<string, array<string, string>> $links the addresses by relationship ID, by the part that has them
+     * @param array<string, ChangedPart> $parts the changed and new parts by name
      * @throws CannotSaveDocument if the output cannot be put in a temporary file
      */
-    public function toBytes(array $files, array $images = [], array $links = []): string
+    public function toBytes(array $parts): string
     {
         $file = TemporaryFile::create();
-        $bytes = $file !== null && $this->write($file->path(), $files, $images, $links)
+        $bytes = $file !== null && $this->write($file->path(), $parts)
             ? @file_get_contents($file->path())
             : false;
 
@@ -181,36 +176,45 @@ final class Package
     /**
      * Connects the images and links to their parts in copies, because the next save can have others.
      *
-     * @param array<string, non-empty-array<string, ImageFile>> $images
-     * @param array<string, non-empty-array<string, string>> $links
-     * @return array<string, string> the content by name
+     * @param array<string, ChangedPart> $parts
+     * @return array<string, string> the content of every file to write, by name
      */
-    private function relatedFiles(array $images, array $links): array
+    private function files(array $parts): array
     {
         $files = [];
         $contentTypes = $this->contentTypes->copy();
 
-        foreach (array_keys($images + $links) as $part) {
-            $relationships = $part === $this->mainPart ? $this->relationships->copy() : $this->relationshipsOf($part);
+        if ($this->hasNewParts) {
+            $files[$this->relationshipsName($this->mainPart)] = $this->relationships->toString();
+        }
 
-            foreach ($images[$part] ?? [] as $id => $image) {
+        foreach ($parts as $name => $part) {
+            $files[$name] = $part->xml;
+
+            if ($part->images === [] && $part->links === []) {
+                continue;
+            }
+
+            $relationships = $name === $this->mainPart ? $this->relationships->copy() : $this->relationshipsOf($name);
+
+            foreach ($part->images as $id => $image) {
                 $target = "media/$id.$image->extension";
-                $name = self::directory($part) . $target;
+                $imageName = self::directory($name) . $target;
 
                 // The ID follows from the content, so an existing one is of the same image in an earlier output.
                 $relationships->add($id, self::IMAGE_RELATIONSHIP_TYPE, $target);
-                $contentTypes->declare($name, $image->contentType);
-                $files[$name] = $image->content;
+                $contentTypes->declare($imageName, $image->contentType);
+                $files[$imageName] = $image->content;
             }
 
-            foreach ($links[$part] ?? [] as $id => $url) {
+            foreach ($part->links as $id => $url) {
                 $relationships->add($id, self::LINK_RELATIONSHIP_TYPE, $url, isExternal: true);
             }
 
-            $files[$this->relationshipsName($part)] = $relationships->toString();
+            $files[$this->relationshipsName($name)] = $relationships->toString();
         }
 
-        if ($images !== []) {
+        if ($this->hasNewParts || array_any($parts, static fn (ChangedPart $part): bool => $part->images !== [])) {
             $files[self::CONTENT_TYPES_NAME] = $contentTypes->toString();
         }
 
@@ -243,18 +247,11 @@ final class Package
     }
 
     /**
-     * @param array<string, string> $files
-     * @param array<string, array<string, ImageFile>> $images
-     * @param array<string, array<string, string>> $links
+     * @param array<string, ChangedPart> $parts
      */
-    private function write(string $path, array $files, array $images, array $links): bool
+    private function write(string $path, array $parts): bool
     {
-        if ($this->hasNewParts) {
-            $files[$this->relationshipsName($this->mainPart)] = $this->relationships->toString();
-            $files[self::CONTENT_TYPES_NAME] = $this->contentTypes->toString();
-        }
-
-        $files = $this->relatedFiles(array_filter($images), array_filter($links)) + $files;
+        $files = $this->files($parts);
 
         if (!@copy($this->source->path(), $path)) {
             return false;

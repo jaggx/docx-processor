@@ -7,6 +7,7 @@ namespace Jaggx\DocxProcessor\Internal\Lists;
 use Dom\Element;
 use Jaggx\DocxProcessor\Exception\InvalidTemplate;
 use Jaggx\DocxProcessor\Internal\Document\WordXml;
+use Jaggx\DocxProcessor\Internal\Package\ChangedPart;
 use Jaggx\DocxProcessor\Internal\Package\Package;
 
 /**
@@ -83,11 +84,13 @@ final class Numbering
     }
 
     /**
-     * @return array<string, string> the content of the part by its name, or nothing if it has not changed
+     * @return array<string, ChangedPart> the part by its name, or nothing if it has not changed
      */
     public function changedParts(): array
     {
-        return $this->lastList === null || $this->name === null ? [] : [$this->name => $this->xml->toString()];
+        return $this->lastList === null || $this->name === null
+            ? []
+            : [$this->name => new ChangedPart($this->xml->toString())];
     }
 
     private function addDefinition(string $format, string $text): int
