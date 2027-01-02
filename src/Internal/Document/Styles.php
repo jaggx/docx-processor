@@ -49,14 +49,15 @@ final class Styles
      */
     public function tableStyle(string $nameOrId): ?string
     {
-        $styles = $this->styles['table'] ?? [];
-        $id = array_find_key($styles, function (Element $style) use ($nameOrId): bool {
-            $name = $this->xml->elements('w:name', $style)[0] ?? null;
+        return $this->find('table', $nameOrId);
+    }
 
-            return ($name === null ? '' : WordXml::attribute($name, 'val')) === $nameOrId;
-        });
-
-        return $id === null && !isset($styles[$nameOrId]) ? null : (string) ($id ?? $nameOrId);
+    /**
+     * @return string|null the ID of the character style that Word gives to links
+     */
+    public function linkStyle(): ?string
+    {
+        return $this->find('character', 'Hyperlink');
     }
 
     /**
@@ -100,5 +101,21 @@ final class Styles
         }
 
         return [...$properties, ...$this->xml->elements('/w:styles/w:docDefaults/w:pPrDefault/' . $path)];
+    }
+
+    /**
+     * @param 'character'|'table' $type
+     * @return string|null the ID of the style with this name or ID
+     */
+    private function find(string $type, string $nameOrId): ?string
+    {
+        $styles = $this->styles[$type] ?? [];
+        $id = array_find_key($styles, function (Element $style) use ($nameOrId): bool {
+            $name = $this->xml->elements('w:name', $style)[0] ?? null;
+
+            return ($name === null ? '' : WordXml::attribute($name, 'val')) === $nameOrId;
+        });
+
+        return $id === null && !isset($styles[$nameOrId]) ? null : (string) ($id ?? $nameOrId);
     }
 }

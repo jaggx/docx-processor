@@ -26,6 +26,9 @@ final class Package
     private const string IMAGE_RELATIONSHIP_TYPE
         = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image';
 
+    private const string LINK_RELATIONSHIP_TYPE
+        = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink';
+
     private bool $hasNewParts = false;
 
     /** The relationships of the main part. */
@@ -136,14 +139,15 @@ final class Package
      *
      * @param array<string, string> $files the content by name
      * @param array<string, array<string, ImageFile>> $images the images by relationship ID, by the part that has them
+     * @param array<string, array<string, string>> $links the addresses by relationship ID, by the part that has them
      * @throws CannotSaveDocument if the output cannot be written; no partial output is left behind
      */
-    public function save(string $path, array $files, array $images = []): void
+    public function save(string $path, array $files, array $images = [], array $links = []): void
     {
         // Written next to the output, so that the rename stays on one filesystem and is atomic.
         $temporaryPath = $path . '.' . bin2hex(random_bytes(8)) . '.tmp';
 
-        if (!$this->write($temporaryPath, $files, $images) || !@rename($temporaryPath, $path)) {
+        if (!$this->write($temporaryPath, $files, $images, $links) || !@rename($temporaryPath, $path)) {
             @unlink($temporaryPath);
 
             throw new CannotSaveDocument("The document could not be saved to \"$path\".");
@@ -155,12 +159,13 @@ final class Package
      *
      * @param array<string, string> $files the content by name
      * @param array<string, array<string, ImageFile>> $images the images by relationship ID, by the part that has them
+     * @param array<string, array<string, string>> $links the addresses by relationship ID, by the part that has them
      * @throws CannotSaveDocument if the output cannot be put in a temporary file
      */
-    public function toBytes(array $files, array $images = []): string
+    public function toBytes(array $files, array $images = [], array $links = []): string
     {
         $file = TemporaryFile::create();
-        $bytes = $file !== null && $this->write($file->path(), $files, $images)
+        $bytes = $file !== null && $this->write($file->path(), $files, $images, $links)
             ? @file_get_contents($file->path())
             : false;
 
@@ -172,24 +177,21 @@ final class Package
     }
 
     /**
-     * Connects the images to their parts in copies, because the next save can have other images.
+     * Connects the images and links to their parts in copies, because the next save can have others.
      *
      * @param array<string, non-empty-array<string, ImageFile>> $images
+     * @param array<string, non-empty-array<string, string>> $links
      * @return array<string, string> the content by name
      */
-    private function imageFiles(array $images): array
+    private function relatedFiles(array $images, array $links): array
     {
-        if ($images === []) {
-            return [];
-        }
-
         $files = [];
         $contentTypes = $this->contentTypes->copy();
 
-        foreach ($images as $part => $partImages) {
+        foreach (array_keys($images + $links) as $part) {
             $relationships = $part === $this->mainPart ? $this->relationships->copy() : $this->relationshipsOf($part);
 
-            foreach ($partImages as $id => $image) {
+            foreach ($images[$part] ?? [] as $id => $image) {
                 $target = "media/$id.$image->extension";
                 $name = self::directory($part) . $target;
 
@@ -199,10 +201,16 @@ final class Package
                 $files[$name] = $image->content;
             }
 
+            foreach ($links[$part] ?? [] as $id => $url) {
+                $relationships->add($id, self::LINK_RELATIONSHIP_TYPE, $url, isExternal: true);
+            }
+
             $files[$this->relationshipsName($part)] = $relationships->toString();
         }
 
-        $files[self::CONTENT_TYPES_NAME] = $contentTypes->toString();
+        if ($images !== []) {
+            $files[self::CONTENT_TYPES_NAME] = $contentTypes->toString();
+        }
 
         return $files;
     }
@@ -235,15 +243,16 @@ final class Package
     /**
      * @param array<string, string> $files
      * @param array<string, array<string, ImageFile>> $images
+     * @param array<string, array<string, string>> $links
      */
-    private function write(string $path, array $files, array $images): bool
+    private function write(string $path, array $files, array $images, array $links): bool
     {
         if ($this->hasNewParts) {
             $files[$this->relationshipsName($this->mainPart)] = $this->relationships->toString();
             $files[self::CONTENT_TYPES_NAME] = $this->contentTypes->toString();
         }
 
-        $files = $this->imageFiles(array_filter($images)) + $files;
+        $files = $this->relatedFiles(array_filter($images), array_filter($links)) + $files;
 
         if (!@copy(self::path($this->source), $path)) {
             return false;

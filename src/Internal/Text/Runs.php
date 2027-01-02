@@ -16,12 +16,12 @@ final class Runs
 {
     private const string XML_NAMESPACE = 'http://www.w3.org/XML/1998/namespace';
 
-    public function __construct(private readonly WordXml $xml)
+    public function __construct(private readonly WordXml $xml, private readonly Links $links)
     {
     }
 
     /**
-     * Creates a run with the formatting of $run, apart from what the piece overrides.
+     * Creates a run with the formatting of $run, apart from what the piece overrides, or a link with such a run.
      */
     public function create(Element $run, TextPiece $piece): Element
     {
@@ -29,7 +29,7 @@ final class Runs
         $this->setProperties($new, $piece->properties);
         $this->insert($this->appendText($new), '', $piece->text, '');
 
-        return $new;
+        return $piece->link === null ? $new : $this->links->create($new, $piece->link);
     }
 
     /**

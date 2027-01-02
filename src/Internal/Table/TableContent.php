@@ -33,8 +33,6 @@ final class TableContent implements InsertedContent
     /** The width of a table in fiftieths of a percent, for the relative widths of its cells. */
     private const int FULL_WIDTH = 5000;
 
-    private readonly Runs $runs;
-
     private readonly bool $hasRelativeWidth;
 
     /**
@@ -43,16 +41,16 @@ final class TableContent implements InsertedContent
      */
     private function __construct(
         private readonly WordXml $xml,
+        private readonly Runs $runs,
         private readonly Table $table,
         private readonly TableLayout $layout,
         private readonly ?string $styleId,
     ) {
-        $this->runs = new Runs($xml);
         $this->hasRelativeWidth = $table->width instanceof Percentage;
     }
 
     /**
-     * @return (Closure(WordXml): self)|null null for a table without cells
+     * @return (Closure(WordXml, Runs): self)|null null for a table without cells
      * @throws InvalidArgument if cells overlap, or the number of columns is above 63 or not that of the column widths
      */
     public static function factory(Table $table, Styles $styles): ?Closure
@@ -65,7 +63,13 @@ final class TableContent implements InsertedContent
 
         $styleId = $table->style === null ? null : $styles->tableStyle($table->style);
 
-        return static fn (WordXml $xml): self => new self($xml, $table, $layout, $styleId);
+        return static fn (WordXml $xml, Runs $runs): self => new self(
+            $xml,
+            $runs,
+            $table,
+            $layout,
+            $styleId,
+        );
     }
 
     public function create(Element $paragraph, Element $place): array

@@ -8,7 +8,7 @@ use Dom\Element;
 use Jaggx\DocxProcessor\Exception\InvalidTemplate;
 
 /**
- * The relationships of a part to other parts.
+ * The relationships of a part to other parts and to addresses outside the package.
  *
  * @internal
  */
@@ -65,12 +65,17 @@ final readonly class Relationships
     /**
      * Adds a relationship, unless there is one with this ID.
      *
-     * @param string $target relative to the directory of the part
+     * @param string $target relative to the directory of the part, or an address outside the package
      */
-    public function add(string $id, string $type, string $target): void
+    public function add(string $id, string $type, string $target, bool $isExternal = false): void
     {
         if ($this->find('Id', $id) === []) {
-            $this->xml->append('Relationship', ['Id' => $id, 'Type' => $type, 'Target' => $target]);
+            $this->xml->append('Relationship', [
+                'Id' => $id,
+                'Type' => $type,
+                'Target' => $target,
+                ...($isExternal ? ['TargetMode' => 'External'] : []),
+            ]);
         }
     }
 

@@ -11,7 +11,7 @@ Create Word documents from templates in PHP by filling in placeholders.
 Design the document in Word, write placeholders such as `${customer}` where the data should go, and fill them in from PHP. The layout and styling stay in the template, so you can change them without touching the code.
 
 - **Text:** replace placeholders in the body, headers, footers and text boxes.
-- **Rich text:** set different style options for each piece of a value, and add line, paragraph and page breaks.
+- **Rich text:** set different style options for each piece of a value, and add links and breaks.
 - **Images:** put a PNG, JPEG or GIF in place of a placeholder.
 - **Lists:** put a bullet or numbered list in place of a placeholder.
 - **Tables:** put a table in place of a placeholder.
@@ -85,9 +85,13 @@ $document->setText(
     RichText::create()
         ->add('Paid', bold: true, color: '008000')
         ->addLineBreak()
-        ->add('on 1 May', italic: true, size: 9.5),
+        ->add('on 1 May', italic: true, size: 9.5)
+        ->addLineBreak()
+        ->addLink('View invoice', 'https://example.com/invoices/1042'),
 );
 ```
+
+Links use the template's `Hyperlink` style if it has one; otherwise, format them yourself with `color` and `underline`.
 
 ### Images
 

@@ -26,6 +26,8 @@ use Jaggx\DocxProcessor\Internal\Lists\ListContent;
 use Jaggx\DocxProcessor\Internal\Lists\Numbering;
 use Jaggx\DocxProcessor\Internal\Package\Package;
 use Jaggx\DocxProcessor\Internal\Table\TableContent;
+use Jaggx\DocxProcessor\Internal\Text\Links;
+use Jaggx\DocxProcessor\Internal\Text\Runs;
 use Jaggx\DocxProcessor\Internal\Text\Syntax;
 use Jaggx\DocxProcessor\Internal\Text\TextPiece;
 
@@ -320,15 +322,24 @@ final class Template
             $textArea = $isMain
                 ? $sections->textAreaAt(...)
                 : static fn (): TextArea => $sections->textAreaOf($name);
-            $parts[$name] = new Part($xml, $syntax, new Images($xml, $styles, $textArea));
+            $parts[$name] = new Part(
+                $xml,
+                $syntax,
+                new Images($xml, $styles, $textArea),
+                new Links($xml, $styles->linkStyle()),
+            );
         }
 
         return new self($package, $parts, Numbering::open($package), $styles);
     }
 
     /**
-     * @return array{array<string, string>, array<string, array<string, ImageFile>>} the content of the changed parts,
-     *     and the images in them by relationship ID, both by the name of the part
+     * @return array{
+     *     array<string, string>,
+     *     array<string, array<string, ImageFile>>,
+     *     array<string, array<string, string>>,
+     * } the content of the changed parts, and the images and links in them by relationship ID, all by the name of the
+     *     part
      */
     private function changes(): array
     {
@@ -336,7 +347,9 @@ final class Template
         $files = array_map(static fn (Part $part): string => $part->toXml(), $changedParts);
         $images = array_map(static fn (Part $part): array => $part->images(), $changedParts);
 
-        return [$files + $this->numbering->changedParts(), $images];
+        $links = array_map(static fn (Part $part): array => $part->links(), $changedParts);
+
+        return [$files + $this->numbering->changedParts(), $images, $links];
     }
 
     /**
@@ -375,8 +388,8 @@ final class Template
     }
 
     /**
-     * @param array<(Closure(WordXml): InsertedContent)|null> $createContents by name, with null to only remove the
-     *     Placeholder
+     * @param array<(Closure(WordXml, Runs): InsertedContent)|null> $createContents by name, with null to only
+     *     remove the Placeholder
      */
     private function insert(array $createContents): self
     {

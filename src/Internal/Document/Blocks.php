@@ -8,6 +8,7 @@ use Dom\Element;
 use Dom\Node;
 use Jaggx\DocxProcessor\Internal\Text\ParagraphSplitter;
 use Jaggx\DocxProcessor\Internal\Text\ParagraphText;
+use Jaggx\DocxProcessor\Internal\Text\Runs;
 use Jaggx\DocxProcessor\Internal\Text\Syntax;
 
 /**
@@ -18,11 +19,12 @@ final class Blocks
     /** Ranges with a start and an end element that can be in different paragraphs. */
     private const array RANGES = ['bookmark', 'commentRange'];
 
-    private readonly ParagraphSplitter $splitter;
-
-    public function __construct(private readonly WordXml $xml, private readonly Syntax $syntax)
-    {
-        $this->splitter = new ParagraphSplitter($xml);
+    public function __construct(
+        private readonly WordXml $xml,
+        private readonly Syntax $syntax,
+        private readonly Runs $runs,
+        private readonly ParagraphSplitter $splitter,
+    ) {
     }
 
     /**
@@ -88,7 +90,7 @@ final class Blocks
 
         foreach ($paragraphs as $id => $paragraph) {
             sort($segments[$id]);
-            $places = new ParagraphText($this->xml, $this->syntax, $paragraph)->separate($segments[$id]);
+            $places = new ParagraphText($this->xml, $this->syntax, $this->runs, $paragraph)->separate($segments[$id]);
             $this->splitter->split($paragraph, $places);
             $isSplit = $isSplit || $places !== [];
         }
@@ -140,7 +142,7 @@ final class Blocks
         $markers = [];
 
         foreach ($this->xml->paragraphs([$this->syntax->character]) as $paragraph) {
-            $names = new ParagraphText($this->xml, $this->syntax, $paragraph)->loneNames();
+            $names = new ParagraphText($this->xml, $this->syntax, $this->runs, $paragraph)->loneNames();
 
             foreach ($names as $segment => [$found, $isClosing]) {
                 if ($name === null || $found === $name) {
@@ -251,7 +253,7 @@ final class Blocks
                 : [];
 
             foreach ($paragraphs as $paragraph) {
-                new ParagraphText($this->xml, $this->syntax, $paragraph)->appendIndex($index);
+                new ParagraphText($this->xml, $this->syntax, $this->runs, $paragraph)->appendIndex($index);
             }
         }
     }

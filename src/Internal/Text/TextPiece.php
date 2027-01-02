@@ -19,8 +19,11 @@ final readonly class TextPiece
      * @param string $text valid XML characters, with "\n" for a line break, "\t" for a tab and "\f" for a page break
      * @param array<string, string|null> $properties the w:val of each run property, or null for none, by element name
      */
-    private function __construct(public string $text, public array $properties = [])
-    {
+    private function __construct(
+        public string $text,
+        public array $properties = [],
+        public ?Link $link = null,
+    ) {
     }
 
     /**
@@ -33,6 +36,7 @@ final readonly class TextPiece
         ?bool $underline = null,
         ?string $color = null,
         int|float|null $size = null,
+        ?Link $link = null,
     ): self {
         $properties = [];
 
@@ -57,7 +61,7 @@ final readonly class TextPiece
             $properties['u'] = $underline ? 'single' : 'none';
         }
 
-        return new self(self::clean($text), $properties);
+        return new self(self::clean($text), $properties, $link);
     }
 
     public static function pageBreak(): self

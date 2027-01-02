@@ -18,22 +18,20 @@ use Jaggx\DocxProcessor\Internal\Text\TextPiece;
  */
 final class ListContent implements InsertedContent
 {
-    private readonly Runs $runs;
-
     /**
      * @param non-empty-list<list<TextPiece>> $items
      * @param Closure(): int $numId gives the numId for each list
      */
     private function __construct(
         private readonly WordXml $xml,
+        private readonly Runs $runs,
         private readonly array $items,
         private readonly Closure $numId,
     ) {
-        $this->runs = new Runs($xml);
     }
 
     /**
-     * @return (Closure(WordXml): self)|null null for an empty list
+     * @return (Closure(WordXml, Runs): self)|null null for an empty list
      */
     public static function factory(BulletList|NumberedList $list, Numbering $numbering): ?Closure
     {
@@ -45,7 +43,7 @@ final class ListContent implements InsertedContent
 
         $numId = $list instanceof BulletList ? $numbering->bulletList(...) : $numbering->numberedList(...);
 
-        return static fn (WordXml $xml): self => new self($xml, $items, $numId);
+        return static fn (WordXml $xml, Runs $runs): self => new self($xml, $runs, $items, $numId);
     }
 
     public function create(Element $paragraph, Element $place): array

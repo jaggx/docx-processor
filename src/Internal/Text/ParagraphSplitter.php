@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Jaggx\DocxProcessor\Internal\Text;
 
 use Dom\Element;
+use Dom\Node;
 use Jaggx\DocxProcessor\Internal\Document\InsertedContent;
 use Jaggx\DocxProcessor\Internal\Document\WordXml;
 
@@ -18,11 +19,28 @@ final class ParagraphSplitter
     /** Run content that does not need a paragraph of its own. */
     private const string INVISIBLE = 'self::w:rPr or self::w:lastRenderedPageBreak or self::w:commentReference';
 
-    private readonly Runs $runs;
-
-    public function __construct(private readonly WordXml $xml)
+    public function __construct(private readonly WordXml $xml, private readonly Runs $runs)
     {
-        $this->runs = new Runs($xml);
+    }
+
+    /**
+     * Splits links and tracked insertions around the links in them, because they cannot contain one.
+     */
+    public function separateLinks(Element $paragraph): void
+    {
+        $textBoxes = count($this->xml->elements('ancestor::w:txbxContent', $paragraph));
+        $inSameText = "[count(ancestor::w:txbxContent) = $textBoxes]";
+        $outer = "ancestor::*[self::w:hyperlink or self::w:ins or self::w:moveTo]$inSameText";
+
+        foreach ($this->xml->elements(".//w:hyperlink{$inSameText}[$outer]", $paragraph) as $link) {
+            $around = $this->xml->elements($outer, $link)[0] ?? null;
+            $parent = $around?->parentElement;
+
+            if ($around !== null && $parent !== null) {
+                $around->after($link->cloneNode(true), ...$this->takeRest($link, $parent));
+                $this->removeWithEmptyParents($link, $parent);
+            }
+        }
     }
 
     /**
@@ -142,16 +160,27 @@ final class ParagraphSplitter
     }
 
     /**
-     * Moves what follows the run to a new paragraph, and splits links and the like around it.
+     * Moves what follows the run to a new paragraph.
      */
     private function splitAt(Element $place, Element $paragraph): Element
     {
         $after = $this->xml->createElement('p');
-        $after->append(...$this->copyProperties($paragraph));
+        $after->append(...$this->copyProperties($paragraph), ...$this->takeRest($place, $paragraph));
+
+        return $after;
+    }
+
+    /**
+     * Finds what follows the element in $container, and splits links and the like around it.
+     *
+     * @return list<Node> nodes to move to another place
+     */
+    private function takeRest(Element $place, Element $container): array
+    {
         $child = $place;
         $rest = [];
 
-        while ($child !== $paragraph && $child->parentElement !== null) {
+        while ($child !== $container && $child->parentElement !== null) {
             for ($node = $child->nextSibling; $node !== null; $node = $node->nextSibling) {
                 $rest[] = $node;
             }
@@ -159,15 +188,13 @@ final class ParagraphSplitter
             $child = $child->parentElement;
             $copy = $child->cloneNode();
 
-            if ($child !== $paragraph && $rest !== [] && $copy instanceof Element) {
+            if ($child !== $container && $rest !== [] && $copy instanceof Element) {
                 $copy->append(...$this->copyProperties($child), ...$rest);
                 $rest = [$copy];
             }
         }
 
-        $after->append(...$rest);
-
-        return $after;
+        return $rest;
     }
 
     /**

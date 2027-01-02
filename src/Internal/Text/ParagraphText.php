@@ -33,14 +33,12 @@ final class ParagraphText
     /** @var array<int, true> the segments with a name that is not a Placeholder */
     private array $ignoredSegments = [];
 
-    private readonly Runs $runs;
-
     public function __construct(
         private readonly WordXml $xml,
         private readonly Syntax $syntax,
+        private readonly Runs $runs,
         Element $paragraph,
     ) {
-        $this->runs = new Runs($xml);
         [$this->text, $this->textElements, $this->pageBreaks] = $this->read($paragraph);
     }
 
@@ -249,13 +247,15 @@ final class ParagraphText
             }
         }
 
-        if ($breaks !== [] || count($pieces) > 1 || ($pieces[0]->properties ?? []) !== []) {
+        $piece = $pieces[0] ?? TextPiece::create('');
+
+        if ($breaks !== [] || count($pieces) > 1 || $piece->properties !== [] || $piece->link !== null) {
             $runs = $this->insertRuns($element, $before, $pieces, $after);
 
             return array_values(array_intersect_key($runs, $breaks));
         }
 
-        $this->runs->insert($element, $before, $pieces[0]->text ?? '', $after);
+        $this->runs->insert($element, $before, $piece->text, $after);
 
         return [];
     }
@@ -287,7 +287,7 @@ final class ParagraphText
      * Splits the run of $element at the Placeholder and puts a run for each piece in between.
      *
      * @param list<TextPiece> $pieces
-     * @return list<Element> the runs of the pieces
+     * @return list<Element> the run or link of each piece
      */
     private function insertRuns(Element $element, string $before, array $pieces, string $after): array
     {

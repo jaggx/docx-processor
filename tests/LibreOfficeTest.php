@@ -50,6 +50,15 @@ it('shows the formatting and breaks of rich text', function (): void {
         ->and(styleOf($document, '//text:p[. = "3"]', 'fo:break-before'))->toBe('page');
 });
 
+it('shows links', function (): void {
+    $template = docxWithBody(paragraph('See ${a}.'));
+    $value = RichText::create()->addLink('our site', 'https://example.com/a b');
+    $document = openInLibreOffice(fill($template, ['a' => $value]));
+
+    expect(textOf($document, '//text:a'))->toBe(['our site'])
+        ->and(textOf($document, '//text:a/@*[local-name() = "href"]'))->toBe(['https://example.com/a%20b']);
+});
+
 it('shows images in their size and upright', function (): void {
     $template = docxWithBody(paragraph('${a}') . paragraph('${b}'));
     $photo = Image::fromFile(fixture('exif-orientation-examples/Landscape_6.jpg'), width: Length::cm(3));

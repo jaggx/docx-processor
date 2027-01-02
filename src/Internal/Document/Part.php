@@ -9,8 +9,10 @@ use Dom\Element;
 use Jaggx\DocxProcessor\Content\Image;
 use Jaggx\DocxProcessor\Internal\Image\ImageFile;
 use Jaggx\DocxProcessor\Internal\Image\Images;
+use Jaggx\DocxProcessor\Internal\Text\Links;
 use Jaggx\DocxProcessor\Internal\Text\ParagraphSplitter;
 use Jaggx\DocxProcessor\Internal\Text\ParagraphText;
+use Jaggx\DocxProcessor\Internal\Text\Runs;
 use Jaggx\DocxProcessor\Internal\Text\Syntax;
 use Jaggx\DocxProcessor\Internal\Text\TextPiece;
 
@@ -23,6 +25,8 @@ final class Part
 {
     public private(set) bool $changed = false;
 
+    private readonly Runs $runs;
+
     private readonly Blocks $blocks;
 
     private readonly ParagraphSplitter $splitter;
@@ -31,9 +35,11 @@ final class Part
         private readonly WordXml $xml,
         private readonly Syntax $syntax,
         private readonly Images $images,
+        private readonly Links $links,
     ) {
-        $this->blocks = new Blocks($xml, $syntax);
-        $this->splitter = new ParagraphSplitter($xml);
+        $this->runs = new Runs($xml, $links);
+        $this->splitter = new ParagraphSplitter($xml, $this->runs);
+        $this->blocks = new Blocks($xml, $syntax, $this->runs, $this->splitter);
     }
 
     public function toXml(): string
@@ -72,6 +78,7 @@ final class Part
             $breaks = $text->replaceAll($values);
 
             if ($breaks !== null) {
+                $this->splitter->separateLinks($paragraph);
                 $this->splitter->split($paragraph, $breaks);
                 $this->changed = true;
             }
@@ -81,12 +88,12 @@ final class Part
     /**
      * Replaces the Placeholders with content that cannot be inside a paragraph.
      *
-     * @param array<Closure(WordXml): InsertedContent> $createContents by name
+     * @param array<Closure(WordXml, Runs): InsertedContent> $createContents by name
      */
     public function insert(array $createContents): void
     {
         $contents = array_map(
-            fn (Closure $createContent): InsertedContent => $createContent($this->xml),
+            fn (Closure $createContent): InsertedContent => $createContent($this->xml, $this->runs),
             $createContents,
         );
 
@@ -119,6 +126,15 @@ final class Part
     }
 
     /**
+     * @return array<string, string> the addresses of the links that were added and are still in the document, by
+     *     relationship ID
+     */
+    public function links(): array
+    {
+        return $this->links->used();
+    }
+
+    /**
      * @param int<0, max> $count
      */
     public function cloneBlock(string $name, int $count, bool $indexed): void
@@ -142,7 +158,7 @@ final class Part
         $openings = null;
 
         foreach ($this->xml->paragraphs([$this->syntax->character]) as $paragraph) {
-            $text = new ParagraphText($this->xml, $this->syntax, $paragraph);
+            $text = new ParagraphText($this->xml, $this->syntax, $this->runs, $paragraph);
 
             foreach ($text->loneNames() as $segment => [$name, $isClosing]) {
                 // Finding the Blocks reads every paragraph, so it waits until one can have an opening marker.
