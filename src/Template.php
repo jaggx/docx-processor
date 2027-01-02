@@ -20,7 +20,6 @@ use Jaggx\DocxProcessor\Internal\Document\Styles;
 use Jaggx\DocxProcessor\Internal\Document\WordXml;
 use Jaggx\DocxProcessor\Internal\Image\Images;
 use Jaggx\DocxProcessor\Internal\Image\Sections;
-use Jaggx\DocxProcessor\Internal\Image\TextArea;
 use Jaggx\DocxProcessor\Internal\Lists\ListContent;
 use Jaggx\DocxProcessor\Internal\Lists\Numbering;
 use Jaggx\DocxProcessor\Internal\Package\ChangedPart;
@@ -318,15 +317,11 @@ final class Template
         $parts = [];
 
         foreach ($package->partsOfType(self::EDITABLE_CONTENT_TYPES) as $name) {
-            $isMain = $name === $package->mainPart;
-            $xml = $isMain ? $mainXml : WordXml::fromString($package->read($name));
-            $textArea = $isMain
-                ? $sections->textAreaAt(...)
-                : static fn (): TextArea => $sections->textAreaOf($name);
+            $xml = $name === $package->mainPart ? $mainXml : WordXml::fromString($package->read($name));
             $parts[$name] = new Part(
                 $xml,
                 $syntax,
-                new Images($xml, $styles, $textArea),
+                new Images($xml, $styles, $sections->textAreaIn($name)),
                 new Links($xml, $styles->linkStyle()),
             );
         }

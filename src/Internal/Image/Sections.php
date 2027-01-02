@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Jaggx\DocxProcessor\Internal\Image;
 
+use Closure;
 use Dom\Element;
 use Jaggx\DocxProcessor\Internal\Document\WordXml;
 use Jaggx\DocxProcessor\Internal\Package\Package;
@@ -29,9 +30,19 @@ final class Sections
     }
 
     /**
+     * @return Closure(Element): TextArea gives the space on the page at a paragraph of this part
+     */
+    public function textAreaIn(string $part): Closure
+    {
+        return $part === $this->package->mainPart
+            ? $this->textAreaAt(...)
+            : fn (): TextArea => $this->textAreaOf($part);
+    }
+
+    /**
      * @return TextArea the space in a column at this paragraph of the main document
      */
-    public function textAreaAt(Element $paragraph): TextArea
+    private function textAreaAt(Element $paragraph): TextArea
     {
         // The properties of a section are at its end.
         $section = $this->xml->elements('(w:pPr/w:sectPr | following::w:sectPr)[1]', $paragraph)[0] ?? null;
@@ -43,7 +54,7 @@ final class Sections
     /**
      * @return TextArea the space in a header or footer, in the smallest of the sections that have it
      */
-    public function textAreaOf(string $part): TextArea
+    private function textAreaOf(string $part): TextArea
     {
         $current = [];
         $areas = [];
