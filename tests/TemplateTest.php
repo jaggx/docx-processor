@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Jaggx\DocxProcessor\Content\Image;
 use Jaggx\DocxProcessor\Exception\CannotSaveDocument;
 use Jaggx\DocxProcessor\Exception\DocxProcessorException;
 use Jaggx\DocxProcessor\Exception\InvalidTemplate;
@@ -27,11 +28,11 @@ it('replaces an existing output file and leaves no temporary files', function ()
 
 it('rejects a missing template', function (): void {
     Template::open(__DIR__ . '/Fixtures/missing.docx');
-})->throws(InvalidTemplate::class);
+})->throws(InvalidTemplate::class, 'missing.docx" does not exist');
 
 it('rejects a file that is not a zip', function (): void {
     Template::open(__FILE__);
-})->throws(InvalidTemplate::class);
+})->throws(InvalidTemplate::class, 'The template "' . __FILE__ . '" is not a .docx file.');
 
 it('rejects a zip that is not a docx', function (): void {
     $path = temporaryDirectory() . '/other.zip';
@@ -94,6 +95,36 @@ it('can be edited further after saving', function (): void {
     expect(readPart($directory . '/one.docx'))->toContain('A ${b}')
         ->and(readPart($directory . '/two.docx'))->toContain('A B')
         ->and(scandir($directory))->toBe(['.', '..', 'one.docx', 'two.docx']);
+});
+
+it('does not need the template after opening it', function (Closure $change): void {
+    $relationships = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>';
+    $template = docxWithParts(['word/_rels/header1.xml.rels' => $relationships], 'text.docx');
+    $edit = static fn (Template $document): Template => $document->setImage('header-text', Image::fromBytes(png()));
+    $expected = $edit(Template::open($template))->toBytes();
+    $document = $edit(Template::open($template));
+    $change($template);
+
+    foreach (['word/document.xml', 'word/header1.xml', 'word/styles.xml', '[Content_Types].xml'] as $part) {
+        expect(readPart(asFile($document->toBytes()), $part))->toBe(readPart(asFile($expected), $part));
+    }
+})->with([
+    'deleted' => [static fn (string $template): bool => unlink($template)],
+    'replaced' => [static fn (string $template): bool => copy(fixture('minimal.docx'), $template)],
+]);
+
+it('can save over the template more than once', function (): void {
+    $template = docxWithBody(paragraph('${a}') . paragraph('${image}') . paragraph('${/a}') . paragraph('${b}'));
+
+    Template::open($template)
+        ->setImage('image', Image::fromBytes(png()))
+        ->saveAs($template)
+        ->removeBlock('a')
+        ->setText('b', 'B')
+        ->saveAs($template);
+
+    expect(readPart($template))->toContain('B')
+        ->and(mediaFiles($template))->toBe([]);
 });
 
 it('leaves the template and the other parts as they were', function (): void {

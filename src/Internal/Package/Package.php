@@ -10,7 +10,7 @@ use Jaggx\DocxProcessor\Internal\Image\ImageFile;
 use ZipArchive;
 
 /**
- * The zip file of a .docx.
+ * The zip file of a .docx, read from a temporary copy so that later changes to the original do not matter.
  *
  * @internal
  */
@@ -38,7 +38,7 @@ final class Package
      * @param array<string, string> $types the content type of each part, by its name in the zip
      */
     private function __construct(
-        private readonly string|TemporaryFile $source,
+        private readonly TemporaryFile $source,
         private readonly ContentTypes $contentTypes,
         private readonly array $types,
         public readonly string $mainPart,
@@ -47,7 +47,8 @@ final class Package
     }
 
     /**
-     * @throws InvalidTemplate if the file is missing, unreadable, broken or not a .docx
+     * @throws InvalidTemplate if the file is missing, unreadable, broken or not a .docx, or cannot be copied to a
+     *     temporary file
      */
     public static function open(string $path): self
     {
@@ -55,7 +56,7 @@ final class Package
             throw new InvalidTemplate("The template \"$path\" does not exist or is not readable.");
         }
 
-        return self::from($path);
+        return self::from(TemporaryFile::copyOf($path), "The template \"$path\"");
     }
 
     /**
@@ -63,10 +64,7 @@ final class Package
      */
     public static function fromBytes(string $bytes): self
     {
-        return self::from(
-            TemporaryFile::create($bytes)
-                ?? throw new InvalidTemplate('The template could not be written to a temporary file.'),
-        );
+        return self::from(TemporaryFile::create($bytes), 'The template');
     }
 
     /**
@@ -79,11 +77,14 @@ final class Package
     }
 
     /**
-     * @throws InvalidTemplate if the file can no longer be opened
+     * @throws InvalidTemplate if the temporary file can no longer be opened
      */
     public function read(string $name): string
     {
-        return (string) self::openZip($this->source)->getFromName($name);
+        $zip = self::openZip($this->source)
+            ?? throw new InvalidTemplate('The temporary file of the template can no longer be opened.');
+
+        return (string) $zip->getFromName($name);
     }
 
     /**
@@ -254,7 +255,7 @@ final class Package
 
         $files = $this->relatedFiles(array_filter($images), array_filter($links)) + $files;
 
-        if (!@copy(self::path($this->source), $path)) {
+        if (!@copy($this->source->path(), $path)) {
             return false;
         }
 
@@ -277,12 +278,20 @@ final class Package
         return @$zip->close();
     }
 
-    private static function from(string|TemporaryFile $source): self
+    /**
+     * @param TemporaryFile|null $source null if it could not be written
+     * @param string $template what an error calls the template
+     */
+    private static function from(?TemporaryFile $source, string $template): self
     {
-        $zip = self::openZip($source);
-        $xml = $zip->getFromName(self::CONTENT_TYPES_NAME);
+        if ($source === null) {
+            throw new InvalidTemplate("$template could not be written to a temporary file.");
+        }
 
-        if ($xml !== false) {
+        $zip = self::openZip($source);
+        $xml = $zip?->getFromName(self::CONTENT_TYPES_NAME) ?? false;
+
+        if ($zip !== null && $xml !== false) {
             $contentTypes = ContentTypes::fromString($xml);
             $types = self::types($zip, $contentTypes);
             // The main part is not always word/document.xml.
@@ -293,31 +302,15 @@ final class Package
             }
         }
 
-        throw self::notDocx($source);
+        throw new InvalidTemplate("$template is not a .docx file.");
     }
 
-    private static function path(string|TemporaryFile $source): string
-    {
-        return $source instanceof TemporaryFile ? $source->path() : $source;
-    }
-
-    private static function openZip(string|TemporaryFile $source): ZipArchive
+    private static function openZip(TemporaryFile $source): ?ZipArchive
     {
         $zip = new ZipArchive();
 
         // PHP warns about an empty file.
-        if (@$zip->open(self::path($source), ZipArchive::RDONLY) !== true) {
-            throw self::notDocx($source);
-        }
-
-        return $zip;
-    }
-
-    private static function notDocx(string|TemporaryFile $source): InvalidTemplate
-    {
-        $template = is_string($source) ? "The template \"$source\"" : 'The template';
-
-        return new InvalidTemplate("$template is not a .docx file.");
+        return @$zip->open($source->path(), ZipArchive::RDONLY) === true ? $zip : null;
     }
 
     /**

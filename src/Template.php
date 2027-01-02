@@ -58,7 +58,8 @@ final class Template
      * character.
      *
      * @throws InvalidArgument if the delimiters or the prefix are not possible
-     * @throws InvalidTemplate if the file is missing, unreadable, broken or not a Transitional .docx
+     * @throws InvalidTemplate if the file is missing, unreadable, broken or not a Transitional .docx, or cannot be
+     *     copied to a temporary file
      */
     public static function open(
         string $path,

@@ -32,6 +32,16 @@ final readonly class TemporaryFile
         return new self($handle);
     }
 
+    /**
+     * @return self|null null if the file cannot be read or the copy cannot be written
+     */
+    public static function copyOf(string $path): ?self
+    {
+        $copy = self::create();
+
+        return $copy !== null && @copy($path, $copy->path()) ? $copy : null;
+    }
+
     public function path(): string
     {
         return stream_get_meta_data($this->handle)['uri'] ?? '';
